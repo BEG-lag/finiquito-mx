@@ -218,11 +218,11 @@ Tabla de vacaciones de la reforma de 2022 (vigente desde el 1 de enero de 2023),
 | Punto | Por omisión | Alternativa | Por qué es debatible |
 |---|---|---|---|
 | Salario base de la prima de antigüedad | Cuota diaria (`daily`) | `integrated` | No hay jurisprudencia. Las tesis aisladas reg. 242881, 215596 y 248481 excluyen el salario integrado; la reg. 243324 lo incluye. Con salarios mayores a dos mínimos, el tope vuelve irrelevante la elección. |
-| Mutuo acuerdo (art. 53 fr. I) | Se trata como retiro voluntario: la prima requiere 15 años (tesis aislada reg. 243325) | `employer-initiated`: la prima procede sin importar la antigüedad (jurisprudencia reg. 243029) | Depende de quién decidió en los hechos la separación. |
+| Mutuo acuerdo (art. 53 fr. I) | Se trata como retiro voluntario: la prima requiere 15 años (tesis aislada reg. 243325) | `employer-initiated`: la prima procede sin importar la antigüedad (art. 162 fr. III; jurisprudencia reg. 243029, por analogía) | Depende de quién decidió en los hechos la separación. La reg. 243029 habla de rescisión con o sin justificación y de separación justificada, no de convenios. |
 | 20 días por año en el despido injustificado | No se incluyen | `includeTwentyDaysPerYear: true` | Sólo proceden si el patrón se niega a reinstalar en los casos del art. 49, o si se negocian. En la rescisión por el trabajador se incluyen solos (art. 52). |
 | Meses de juicio | Sin escenario | `litigationMonths` | Los salarios vencidos dependen de una condena y de cuánto dure el juicio. Se muestran aparte y marcados como estimación. |
 | Intereses "capitalizable al momento del pago" | Interés simple | ninguna | Se lee como que no hay capitalización antes del pago. |
-| Tres meses | 90 días | captura un SDI o salario conocido | El mes es de 30 días según el art. 89 (PR.L.CS. J/26 L (11a.), por analogía). La tesis I.13o.T.265 L cuenta los días efectivamente laborados en jornadas reducidas. |
+| Tres meses | 90 días | captura un SDI o salario conocido | El mes es de 30 días según el art. 89 (PR.L.CS. J/26 L (11a.), por analogía). La tesis I.13o.T.265 L (reg. 164585) cuenta los días efectivamente laborados en jornadas reducidas. |
 | Vacaciones cuando la terminación cierra un año completo | Se paga el periodo completo de ese año | ninguna | Ya se generó y no pudo disfrutarse. |
 | Jurisprudencia regional | Se aplica | ninguna | Los criterios PR.L.CS. obligan en la Región Centro-Sur (Pleno Regional); fuera de ella orientan. |
 | Salario mínimo o UMA para el tope de la prima | Salario mínimo | ninguna | Los arts. 485 y 486 hablan de salario mínimo; la tesis III.2o.T.62 L (11a.) (reg. 2028637) confirma que no es la UMA. |
@@ -263,7 +263,7 @@ La UMA cambia cada 1 de febrero, así que una terminación en enero usa la UMA d
 - **No incluye:** PTU (que el convenio debe desglosar, art. 987), aguinaldo ya pagado en el año, fondo de ahorro, IMSS/INFONAVIT, muerte del trabajador (art. 162 fr. V) ni la regla del 10% para diferir la prima en retiros voluntarios masivos (art. 162 fr. IV).
 - **La prescripción** de vacaciones no disfrutadas y demás acciones (arts. 516 a 518) no se valida.
 - **Salario durante el juicio:** los tres meses y los salarios vencidos usan el salario a la fecha de terminación. El art. 48 habla del salario a la fecha en que se realice el pago, así que no se modelan aumentos durante un juicio largo.
-- **Salarios mínimos profesionales** (2a./J. 49/2013): se capturan como valor manual; la tabla sólo trae el general y el de la ZLFN.
+- **Salarios mínimos profesionales** (2a./J. 49/2013, reg. 2003698): se capturan como valor manual; la tabla sólo trae el general y el de la ZLFN. Según esa jurisprudencia, también corresponden a actividades análogas a las de la lista de la CONASAMI, que no es taxativa.
 
 ## Desarrollo
 

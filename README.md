@@ -221,11 +221,11 @@ Vacation schedule after the 2022 reform (in force since 2023-01-01), implemented
 | Point | Default | Alternative | Why it is debatable |
 |---|---|---|---|
 | Base salary of the _prima de antigüedad_ | Ordinary daily salary (`daily`) | `integrated` | No binding precedent. Tesis aisladas reg. 242881, 215596 and 248481 exclude the integrated salary; reg. 243324 includes it. With salaries above two minimum wages the cap makes the choice irrelevant. |
-| Mutual agreement (art. 53 fr. I) | Treated as voluntary separation: the prima needs 15 years (tesis aislada reg. 243325) | `employer-initiated`: the prima is owed regardless of tenure (jurisprudencia reg. 243029) | Depends on who actually decided the separation. |
+| Mutual agreement (art. 53 fr. I) | Treated as voluntary separation: the prima needs 15 years (tesis aislada reg. 243325) | `employer-initiated`: the prima is owed regardless of tenure (art. 162 fr. III; jurisprudencia reg. 243029, by analogy) | Depends on who actually decided the separation. Reg. 243029 covers dismissal with or without cause and justified separation, not agreements. |
 | 20 days per year on unjustified dismissal | Not included | `includeTwentyDaysPerYear: true` | Owed only when the employer refuses reinstatement in the cases of art. 49, or when negotiated. Included automatically for rescission by the worker (art. 52). |
 | Months of litigation | No scenario | `litigationMonths` | Back pay depends on a court ruling and on how long the trial lasts. Shown separately and labeled as an estimate. |
 | Interest "capitalizable al momento del pago" | Simple interest | none | The statute is read as no compounding before payment. |
-| Three months | 90 days | enter a known SDI or salary | A month is 30 days under art. 89 (PR.L.CS. J/26 L (11a.), applied by analogy). Tesis I.13o.T.265 L counts the days actually worked for reduced workweeks. |
+| Three months | 90 days | enter a known SDI or salary | A month is 30 days under art. 89 (PR.L.CS. J/26 L (11a.), applied by analogy). Tesis I.13o.T.265 L (reg. 164585) counts the days actually worked for reduced workweeks. |
 | Vacations when the end date closes a full year | The full entitlement of that year is owed | none | It was earned and could not have been taken yet. |
 | Regional jurisprudence | Applied | none | PR.L.CS. criteria bind the Centro-Sur region (Pleno Regional); elsewhere they are persuasive. |
 | Minimum wage vs UMA for the cap of the prima | Minimum wage | none | LFT arts. 485 and 486 refer to the minimum wage; tesis III.2o.T.62 L (11a.) (reg. 2028637) confirms it is not the UMA. |
@@ -266,7 +266,7 @@ The UMA changes every February 1, so a termination in January uses the previous 
 - **Not included:** PTU (profit sharing, which a settlement must itemize under art. 987), aguinaldo already paid during the year, savings funds, IMSS/INFONAVIT, death of the worker (art. 162 fr. V), and the 10% rule for deferring the prima on mass voluntary retirements (art. 162 fr. IV).
 - **Prescription** of untaken vacations and other claims (arts. 516 to 518) is not validated.
 - **Salary during a trial:** the three months and the back pay use the salary on the end date. Art. 48 refers to the salary at the date of payment, so raises during a long trial are not modeled.
-- **Professional minimum wages** (2a./J. 49/2013) can be passed as an override; the table bundles only the general and ZLFN minimum wages.
+- **Professional minimum wages** (2a./J. 49/2013, reg. 2003698) can be passed as an override; the table bundles only the general and ZLFN minimum wages. Under that jurisprudencia they also apply to work analogous to the occupations on the CONASAMI list, which is not exhaustive.
 
 ## Development
 

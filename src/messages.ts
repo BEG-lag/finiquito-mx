@@ -133,9 +133,9 @@ export const NOTICES: Record<Locale, Record<NoticeCode, Template>> = {
     'seniority-not-due': (p) =>
       `Sin prima de antigüedad: en la separación voluntaria sólo procede con 15 años de servicio o más (LFT art. 162 fr. III). Antigüedad: ${s(p, 'years')} años.`,
     'mutual-agreement-voluntary': () =>
-      'El mutuo acuerdo se trató como retiro voluntario para la prima de antigüedad (tesis aislada reg. 243325). Si en los hechos la separación la decidió el patrón, la prima procede sin importar los años (jurisprudencia reg. 243029): cámbialo en las opciones.',
+      'El mutuo acuerdo se trató como retiro voluntario para la prima de antigüedad (tesis aislada reg. 243325). Si en los hechos la separación la decidió el patrón, la prima procede sin importar los años (art. 162 fr. III LFT; jurisprudencia reg. 243029, por analogía): cámbialo en las opciones.',
     'mutual-agreement-employer': () =>
-      'El mutuo acuerdo se trató como separación decidida por el patrón: la prima de antigüedad procede sin importar los años (jurisprudencia reg. 243029). Valida que los hechos lo sostengan.',
+      'El mutuo acuerdo se trató como separación decidida por el patrón: la prima de antigüedad procede sin importar los años (art. 162 fr. III LFT; jurisprudencia reg. 243029, aplicada por analogía: habla de rescisión y separación justificada, no de convenios). Valida que los hechos lo sostengan.',
     'justified-dismissal-notice': () =>
       'El despido justificado exige aviso escrito con la conducta y las fechas, entregado al despedir o comunicado al Tribunal dentro de cinco días hábiles; sin él se presume injustificado (LFT art. 47).',
     'reinstatement-alternative': () =>
@@ -185,9 +185,9 @@ export const NOTICES: Record<Locale, Record<NoticeCode, Template>> = {
     'seniority-not-due': (p) =>
       `No seniority premium: on voluntary separation it is owed only after 15 years of service (LFT art. 162 fr. III). Service: ${s(p, 'years')} years.`,
     'mutual-agreement-voluntary': () =>
-      'Mutual agreement was treated as voluntary separation for the seniority premium (tesis aislada reg. 243325). If the employer actually decided the separation, the premium is owed regardless of tenure (jurisprudencia reg. 243029): change it in the options.',
+      'Mutual agreement was treated as voluntary separation for the seniority premium (tesis aislada reg. 243325). If the employer actually decided the separation, the premium is owed regardless of tenure (LFT art. 162 fr. III; jurisprudencia reg. 243029, by analogy): change it in the options.',
     'mutual-agreement-employer': () =>
-      'Mutual agreement was treated as an employer-initiated separation: the seniority premium is owed regardless of tenure (jurisprudencia reg. 243029). Make sure the facts support it.',
+      'Mutual agreement was treated as an employer-initiated separation: the seniority premium is owed regardless of tenure (LFT art. 162 fr. III; jurisprudencia reg. 243029, applied by analogy: it covers dismissal and justified separation, not agreements). Make sure the facts support it.',
     'justified-dismissal-notice': () =>
       'A justified dismissal requires a written notice stating the conduct and dates, handed over at dismissal or filed with the labor court within five business days; without it the dismissal is presumed unjustified (LFT art. 47).',
     'reinstatement-alternative': () =>

@@ -192,7 +192,12 @@ function update(): void {
         markInvalid(['mw']);
       }
     }
-    resultBody.replaceChildren();
+    // The field's own message can be far below the fold: say it where the result would be.
+    const p = document.createElement('p');
+    p.className = 'empty';
+    p.textContent = message;
+    resultBody.replaceChildren(p);
+    announce('');
     return;
   }
   resultBody.replaceChildren(renderResult(result, state, locale, location.href));

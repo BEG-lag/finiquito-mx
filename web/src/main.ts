@@ -17,7 +17,22 @@ import {
 } from '../../src/index.ts';
 import { isUiKey, t, type UiKey } from './i18n.ts';
 import { renderResult } from './render.ts';
-import { decodeLocale, decodeState, EMPTY, encodeState, EXAMPLE, toInput, type FormState } from './state.ts';
+import {
+  decodeLocale,
+  decodeState,
+  EMPTY,
+  encodeState,
+  EXAMPLE,
+  linkState,
+  NUMBER_FIELDS,
+  pageUrl,
+  parseCapture,
+  toInput,
+  unreadableFields,
+  type CaptureProblem,
+  type FormState,
+  type NumberField,
+} from './state.ts';
 
 function $<T extends HTMLElement>(sel: string, type: new () => T): T {
   const el = document.querySelector(sel);
@@ -39,10 +54,11 @@ function announce(text: string): void {
   }, 700);
 }
 
-let locale: Locale = decodeLocale(location.search);
-const fromUrl = decodeState(location.search);
-let state: FormState = fromUrl ?? { ...EXAMPLE };
-let showingExample = fromUrl === null;
+let locale: Locale = 'es';
+let state: FormState = { ...EXAMPLE };
+let showingExample = true;
+/** Fields whose text cannot be read as one number. There is no result until they are fixed. */
+let unreadable = new Map<NumberField, CaptureProblem>();
 
 // ------------------------------------------------------------------ i18n
 
@@ -63,18 +79,19 @@ function applyI18n(): void {
 
 function renderSources(): void {
   const list = $('#sources', HTMLUListElement);
-  const mw = MINIMUM_WAGES[MINIMUM_WAGES.length - 1];
   const uma = UMA_VALUES[UMA_VALUES.length - 1];
-  const items: [UiKey, string, string][] = [['footer.lft', LFT_VERSION.lastReformDof, LFT_VERSION.url]];
-  if (mw) items.push(['footer.mw', mw.source.dofDate, mw.source.url]);
-  if (uma) items.push(['footer.uma', uma.source.dofDate, uma.source.url]);
+  const items: [string, string, string][] = [[t(locale, 'footer.lft'), LFT_VERSION.lastReformDof, LFT_VERSION.url]];
+  for (const mw of MINIMUM_WAGES.slice(-2)) {
+    items.push([t(locale, 'footer.mw').replace('{year}', mw.from.slice(0, 4)), mw.source.dofDate, mw.source.url]);
+  }
+  if (uma) items.push([t(locale, 'footer.uma'), uma.source.dofDate, uma.source.url]);
   list.replaceChildren(
-    ...items.map(([key, date, url]) => {
+    ...items.map(([label, date, url]) => {
       const li = document.createElement('li');
       const a = document.createElement('a');
       a.href = url;
       a.rel = 'noopener';
-      a.textContent = `${t(locale, key)} ${date}`;
+      a.textContent = `${label} ${date}`;
       li.append(a);
       return li;
     }),
@@ -83,22 +100,8 @@ function renderSources(): void {
 
 // ------------------------------------------------------------------ form <-> state
 
-type TextField = Exclude<keyof FormState, 'period' | 'zone' | 'reason' | 'seniorityBase' | 'mutualAs' | 'twenty' | 'tax'>;
-const TEXT_FIELDS: TextField[] = [
-  'start',
-  'end',
-  'salary',
-  'aguinaldoDays',
-  'premium',
-  'other',
-  'sdi',
-  'wageDays',
-  'priorVacation',
-  'takenVacation',
-  'months',
-  'mw',
-  'uma',
-];
+type TextField = 'start' | 'end' | NumberField;
+const TEXT_FIELDS: TextField[] = ['start', 'end', ...NUMBER_FIELDS];
 
 const field = (name: string): HTMLInputElement => $(`#${name}`, HTMLInputElement);
 const select = (name: string): HTMLSelectElement => $(`#${name}`, HTMLSelectElement);
@@ -117,12 +120,18 @@ function writeForm(s: FormState): void {
 function readForm(): FormState {
   const radio = (name: string): string =>
     form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value ?? '';
-  const text = Object.fromEntries(TEXT_FIELDS.map((n) => [n, field(n).value.trim().replace(/,/g, '')])) as Record<
-    TextField,
-    string
-  >;
+  unreadable = new Map();
+  const numbers = Object.fromEntries(
+    NUMBER_FIELDS.map((n) => {
+      const capture = parseCapture(field(n).value);
+      if (!capture.ok) unreadable.set(n, capture.problem);
+      return [n, capture.ok ? capture.value : ''];
+    }),
+  ) as Record<NumberField, string>;
   return {
-    ...text,
+    ...numbers,
+    start: field('start').value,
+    end: field('end').value,
     period: select('period').value as FormState['period'],
     zone: radio('zone') === 'zlfn' ? 'zlfn' : 'general',
     reason: (radio('reason') || 'resignation') as FormState['reason'],
@@ -142,33 +151,81 @@ const ERROR_KEYS: Record<string, UiKey> = {
   'indicators.minimumWageDaily': 'error.indicators.minimumWageDaily',
 };
 
+/** Form field behind each input path of the library. */
+const FIELD_OF: Record<string, TextField> = {
+  startDate: 'start',
+  endDate: 'end',
+  'salary.amount': 'salary',
+  'salary.commissionsMonthlyAverage': 'commissions',
+  'benefits.aguinaldoDays': 'aguinaldoDays',
+  'benefits.vacationPremiumPercent': 'premium',
+  'benefits.otherMonthly': 'other',
+  'benefits.integratedDailySalary': 'sdi',
+  'pending.wageDays': 'wageDays',
+  'pending.vacationDaysFromPriorYears': 'priorVacation',
+  'pending.vacationDaysTakenThisYear': 'takenVacation',
+  'pending.aguinaldoPaid': 'aguinaldoPaid',
+  'options.litigationMonths': 'months',
+  'indicators.minimumWageDaily': 'mw',
+  'indicators.umaDaily': 'uma',
+};
+
 function showError(id: string, message: string | null): void {
   const el = $(`#${id}`, HTMLParagraphElement);
   el.hidden = message === null;
   el.textContent = message ?? '';
 }
 
-function markInvalid(names: string[]): void {
+function clearErrors(): void {
+  for (const id of ['error-dates', 'error-salary', 'error-general']) showError(id, null);
   for (const el of form.querySelectorAll('[aria-invalid]')) el.removeAttribute('aria-invalid');
-  for (const n of names) field(n).setAttribute('aria-invalid', 'true');
 }
 
-function update(): void {
+/**
+ * Says what is wrong where the result would be. Once the field is done (not
+ * on every keystroke), it also marks it, opens its section and raises the alert.
+ */
+function fail(names: TextField[], message: string, typing: boolean): void {
+  showInsteadOfResult(message);
+  announce('');
+  if (typing) return;
+  for (const n of names) {
+    field(n).setAttribute('aria-invalid', 'true');
+    const section = field(n).closest('details');
+    if (section) section.open = true;
+  }
+  const first = names[0];
+  if (first === 'start' || first === 'end') showError('error-dates', message);
+  else if (first === 'salary' || first === 'commissions') showError('error-salary', message);
+  else showError('error-general', message);
+}
+
+function showInsteadOfResult(message: string): void {
+  const p = document.createElement('p');
+  p.className = 'empty';
+  p.textContent = message;
+  resultBody.replaceChildren(p);
+}
+
+/** Visible label of a field, to name it in an error. */
+function labelOf(name: TextField): string {
+  return field(name).closest('label')?.querySelector('[data-i18n]')?.textContent ?? name;
+}
+
+function update(typing = false): void {
   $('#mutual-field', HTMLLabelElement).hidden = state.reason !== 'mutual-agreement';
   exampleNote.hidden = !showingExample;
-  const query = encodeState(state, locale);
-  history.replaceState(null, '', `${location.pathname}?${query}${location.hash}`);
+  // Behind "#", so the data never reaches the server. This also cleans old links with "?".
+  history.replaceState(null, '', pageUrl(location.pathname, encodeState(state, locale)));
+  clearErrors();
 
-  showError('error-dates', null);
-  showError('error-salary', null);
-  showError('error-general', null);
-  markInvalid([]);
-
+  if (unreadable.size > 0) {
+    const messages = [...unreadable].map(([n, problem]) => `${labelOf(n)}: ${t(locale, `error.capture.${problem}`)}`);
+    fail([...unreadable.keys()], messages.join(' '), typing);
+    return;
+  }
   if (!state.start || !state.end || !state.salary) {
-    const p = document.createElement('p');
-    p.className = 'empty';
-    p.textContent = t(locale, 'result.empty');
-    resultBody.replaceChildren(p);
+    showInsteadOfResult(t(locale, 'result.empty'));
     return;
   }
 
@@ -177,27 +234,10 @@ function update(): void {
     result = calculateSeverance(toInput(state), { locale });
   } catch (e) {
     if (!(e instanceof SeveranceInputError)) throw e;
-    const key = ERROR_KEYS[e.field];
-    const message = key ? t(locale, key) : `${t(locale, 'error.generic')} (${e.field})`;
-    if (e.field === 'startDate' || e.field === 'endDate') {
-      showError('error-dates', message);
-      markInvalid([e.field === 'startDate' ? 'start' : 'end']);
-    } else if (e.field === 'salary.amount') {
-      showError('error-salary', message);
-      markInvalid(['salary']);
-    } else {
-      showError('error-general', message);
-      if (e.field === 'indicators.minimumWageDaily') {
-        $('#options', HTMLDetailsElement).open = true;
-        markInvalid(['mw']);
-      }
-    }
-    // The field's own message can be far below the fold: say it where the result would be.
-    const p = document.createElement('p');
-    p.className = 'empty';
-    p.textContent = message;
-    resultBody.replaceChildren(p);
-    announce('');
+    const name = FIELD_OF[e.field];
+    const key = e.code ? (`error.${e.code}` as const) : ERROR_KEYS[e.field];
+    const message = key ? t(locale, key) : `${name ? `${labelOf(name)}: ` : ''}${t(locale, 'error.generic')}`;
+    fail(name ? [name] : [], message, typing);
     return;
   }
   resultBody.replaceChildren(renderResult(result, state, locale, location.href));
@@ -206,11 +246,13 @@ function update(): void {
 
 // ------------------------------------------------------------------ events
 
-form.addEventListener('input', () => {
-  state = readForm();
-  showingExample = false;
-  update();
-});
+for (const type of ['input', 'change']) {
+  form.addEventListener(type, () => {
+    state = readForm();
+    showingExample = false;
+    update(type === 'input');
+  });
+}
 form.addEventListener('submit', (e) => {
   e.preventDefault();
 });
@@ -227,6 +269,14 @@ $('#lang', HTMLButtonElement).addEventListener('click', () => {
   locale = locale === 'es' ? 'en' : 'es';
   applyI18n();
   update();
+});
+
+// "#" holds the calculation, so the skip link moves the focus without touching the address.
+$('a.skip', HTMLAnchorElement).addEventListener('click', (e) => {
+  e.preventDefault();
+  const result = $('#result', HTMLElement);
+  result.focus();
+  result.scrollIntoView();
 });
 
 resultBody.addEventListener('click', (e) => {
@@ -257,9 +307,30 @@ window.addEventListener('afterprint', () => {
 
 // ------------------------------------------------------------------ boot
 
-writeForm(state);
-applyI18n();
-update();
+function load(): void {
+  const link = linkState(location.hash, location.search);
+  const fromLink = decodeState(link);
+  locale = decodeLocale(link);
+  state = fromLink ?? { ...EXAMPLE };
+  showingExample = fromLink === null;
+  writeForm(state);
+  if (fromLink) {
+    // Numbers of the link that cannot be read are shown as written, with their error.
+    for (const [name, raw] of Object.entries(unreadableFields(link))) field(name).value = raw;
+    state = readForm();
+  } else {
+    unreadable = new Map();
+  }
+  applyI18n();
+  update();
+}
+
+load();
+// Opening another shared link in the same tab only changes what follows "#".
+window.addEventListener('hashchange', () => {
+  if (location.hash.includes('=')) load();
+  else update();
+});
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

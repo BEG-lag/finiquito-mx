@@ -882,6 +882,11 @@ details.more[open] > summary {
   font-family: var(--mono);
 }
 
+.limits {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+}
+
 .print-only {
   display: none;
 }

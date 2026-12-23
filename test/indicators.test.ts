@@ -17,7 +17,7 @@ describe('official indicators', () => {
 
   it('has no minimum wage for years that are not bundled', () => {
     expect(minimumWageOn('2024-12-31')).toBeUndefined();
-    expect(minimumWageOn('2027-01-01')).toBeUndefined();
+    expect(minimumWageOn('2028-01-01')).toBeUndefined();
   });
 
   it('UMA values switch on February 1 (INEGI)', () => {

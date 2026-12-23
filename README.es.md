@@ -243,6 +243,8 @@ Valores cotejados con sus publicaciones oficiales el 17-11-2026. Viven en [`src/
 
 | Indicador | Valor diario | Vigencia | Publicación | Fuente |
 |---|---|---|---|---|
+| Salario mínimo 2027, zona general | $348.12 | 01-01-2027 a 31-12-2027 | DOF 21-12-2026 | [Resolución CONASAMI](https://dof.gob.mx/nota_detalle.php?codigo=5808309&fecha=21/12/2026) ([SIDOF](https://sidof.segob.gob.mx/notas/5808309)) |
+| Salario mínimo 2027, Zona Libre de la Frontera Norte | $462.91 | 01-01-2027 a 31-12-2027 | DOF 21-12-2026 | la misma |
 | Salario mínimo 2026, zona general | $315.04 | 01-01-2026 a 31-12-2026 | DOF 09-12-2025 | [Resolución CONASAMI](https://dof.gob.mx/nota_detalle.php?codigo=5775534&fecha=09/12/2025) |
 | Salario mínimo 2026, Zona Libre de la Frontera Norte | $440.87 | 01-01-2026 a 31-12-2026 | DOF 09-12-2025 | la misma |
 | Salario mínimo 2025, zona general | $278.80 | 01-01-2025 a 31-12-2025 | DOF 19-12-2024 | [Resolución CONASAMI](https://dof.gob.mx/nota_detalle.php?codigo=5745678&fecha=19/12/2024) |

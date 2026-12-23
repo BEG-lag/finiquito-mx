@@ -2,7 +2,7 @@
  * Official economic indicators used by the calculator.
  *
  * Every value below was checked against its official publication on
- * 2026-11-17. To add a new year, append an entry with its source; values that
+ * the date in `INDICATORS_VERIFIED_ON`. To add a new year, append an entry with its source; values that
  * cannot be verified must not be added here (pass them as an explicit
  * override instead, see `IndicatorOverrides`).
  */
@@ -73,6 +73,20 @@ export const MINIMUM_WAGES: readonly MinimumWageEntry[] = [
       url: 'https://dof.gob.mx/nota_detalle.php?codigo=5775534&fecha=09/12/2025',
     },
   },
+  {
+    from: '2027-01-01',
+    to: '2027-12-31',
+    general: '348.12',
+    zlfn: '462.91',
+    source: {
+      issuer: 'Comisión Nacional de los Salarios Mínimos (CONASAMI)',
+      title:
+        'Resolución del H. Consejo de Representantes de la Comisión Nacional de los Salarios Mínimos que fija los salarios mínimos generales y profesionales que habrán de regir a partir del 1o de enero de 2027',
+      dofDate: '2026-12-21',
+      url: 'https://dof.gob.mx/nota_detalle.php?codigo=5808309&fecha=21/12/2026',
+      secondaryUrl: 'https://sidof.segob.gob.mx/notas/5808309',
+    },
+  },
 ];
 
 /**
@@ -125,7 +139,7 @@ export const UMA_VALUES: readonly UmaEntry[] = [
 ];
 
 /** Date on which the values above were last checked against the official sources. */
-export const INDICATORS_VERIFIED_ON = '2026-11-17';
+export const INDICATORS_VERIFIED_ON = '2026-12-23';
 
 /** Text of the Ley Federal del Trabajo used to write and test the rules. */
 export const LFT_VERSION = {

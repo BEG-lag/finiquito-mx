@@ -246,6 +246,8 @@ Values checked against their official publications on 2026-11-17. They live in [
 
 | Indicator | Value (daily) | In force | Published | Source |
 |---|---|---|---|---|
+| Minimum wage 2027, general zone | $348.12 | 2027-01-01 to 2027-12-31 | DOF 2026-12-21 | [CONASAMI resolution](https://dof.gob.mx/nota_detalle.php?codigo=5808309&fecha=21/12/2026) ([SIDOF](https://sidof.segob.gob.mx/notas/5808309)) |
+| Minimum wage 2027, Zona Libre de la Frontera Norte | $462.91 | 2027-01-01 to 2027-12-31 | DOF 2026-12-21 | same |
 | Minimum wage 2026, general zone | $315.04 | 2026-01-01 to 2026-12-31 | DOF 2025-12-09 | [CONASAMI resolution](https://dof.gob.mx/nota_detalle.php?codigo=5775534&fecha=09/12/2025) |
 | Minimum wage 2026, Zona Libre de la Frontera Norte | $440.87 | 2026-01-01 to 2026-12-31 | DOF 2025-12-09 | same |
 | Minimum wage 2025, general zone | $278.80 | 2025-01-01 to 2025-12-31 | DOF 2024-12-19 | [CONASAMI resolution](https://dof.gob.mx/nota_detalle.php?codigo=5745678&fecha=19/12/2024) |

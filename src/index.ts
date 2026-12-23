@@ -14,6 +14,7 @@ export type {
   Notice,
   NoticeCode,
   PayPeriod,
+  SeveranceErrorCode,
   SeveranceInput,
   SeveranceResult,
   TaxEstimate,
@@ -21,7 +22,13 @@ export type {
   TerminationReason,
   Zone,
 } from './types.ts';
-export { vacationDaysForServiceYear, LEGAL_MINIMUMS, PAY_PERIOD_DAYS } from './rules.ts';
+export {
+  vacationDaysForServiceYear,
+  EARLIEST_END_DATE,
+  LEGAL_MINIMUMS,
+  PAY_PERIOD_DAYS,
+  VACATION_REFORM_DATE,
+} from './rules.ts';
 export {
   MINIMUM_WAGES,
   UMA_VALUES,

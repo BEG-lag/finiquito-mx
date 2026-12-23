@@ -30,7 +30,7 @@ Una biblioteca en TypeScript y una calculadora web estática. Cada concepto trae
 - **Exacta al centavo.** Sin punto flotante: todas las cantidades son fracciones exactas sobre `BigInt` y se redondean una sola vez por concepto, con reglas documentadas.
 - **Cita sus fuentes.** Cada concepto lleva su fundamento (LFT, CPEUM, LISR) y los criterios judiciales en que se apoya. El salario mínimo y la UMA llevan su fecha de publicación en el DOF.
 - **Honesta con las zonas grises.** Donde los tribunales no coinciden, la calculadora lo dice y te deja elegir (salario base de la prima de antigüedad, mutuo acuerdo, los 20 días por año, escenario de juicio).
-- **Privada por diseño.** La app corre completa en tu navegador, funciona sin conexión y los enlaces para compartir sólo llevan fechas y números.
+- **Privada por diseño.** El cálculo corre completo en tu navegador y funciona sin conexión. Los datos viajan en el enlace después de `#`, la parte que el navegador no envía al servidor, y son sólo fechas y números. Quien reciba el enlace sí los ve.
 
 **Pruébala:** https://beg-lag.github.io/finiquito-mx/
 
@@ -99,7 +99,7 @@ resultado.items[3];
 resultado.notices; // explicaciones y advertencias, por ejemplo por qué no se incluyeron los 20 días por año
 ```
 
-Todo está tipado: `SeveranceInput`, `SeveranceResult`, `LineItem`, `Notice`, `TaxEstimate`. Una captura inválida lanza `SeveranceInputError` con el `field` que falló. Las etiquetas, fórmulas y notas salen en español por omisión; con `{ locale: 'en' }` salen en inglés.
+Todo está tipado: `SeveranceInput`, `SeveranceResult`, `LineItem`, `Notice`, `TaxEstimate`. Una captura inválida o imposible lanza `SeveranceInputError` con el `field` que falló y, cuando hace falta explicar más, un `code`. Las etiquetas, fórmulas y notas salen en español por omisión; con `{ locale: 'en' }` salen en inglés.
 
 <details>
 <summary>Todos los datos de entrada</summary>
@@ -108,15 +108,17 @@ Todo está tipado: `SeveranceInput`, `SeveranceResult`, `LineItem`, `Notice`, `T
 |---|---|---|
 | `startDate`, `endDate` | Primer y último día de trabajo, `AAAA-MM-DD` | obligatorio |
 | `salary.amount`, `salary.period` | Salario ordinario y su periodo: `daily`, `weekly`, `biweekly`, `monthly` | obligatorio |
+| `salary.commissionsMonthlyAverage` | Comisiones: promedio mensual del último año, o del tiempo trabajado si es menor (art. 289). Se suma al salario diario de todos los conceptos. Criterio por validar | 0 |
 | `reason` | `resignation` (renuncia), `mutual-agreement` (mutuo acuerdo), `justified-dismissal` (despido justificado), `unjustified-dismissal` (despido injustificado), `worker-rescission` (rescisión por causa del patrón) | obligatorio |
 | `zone` | `general` o `zlfn` | `general` |
 | `benefits.aguinaldoDays` | Días de aguinaldo si son más de los 15 legales | 15 |
 | `benefits.vacationPremiumPercent` | Prima vacacional si es mayor al 25% legal | 25 |
-| `benefits.otherMonthly` | Otras prestaciones que integran el salario (art. 84), mensuales | 0 |
-| `benefits.integratedDailySalary` | Tu SDI real; sustituye la estimación | estimado |
+| `benefits.otherMonthly` | Otras prestaciones que integran el salario (art. 84), mensuales. Sólo entran al SDI | 0 |
+| `benefits.integratedDailySalary` | Tu SDI real; sustituye la estimación. Menor que el salario diario es error; desproporcionado, aviso | estimado |
 | `pending.wageDays` | Días trabajados y no pagados | 0 |
-| `pending.vacationDaysFromPriorYears` | Vacaciones no disfrutadas de años cumplidos | 0 |
-| `pending.vacationDaysTakenThisYear` | Vacaciones ya disfrutadas del año de servicio en curso | 0 |
+| `pending.vacationDaysFromPriorYears` | Días de periodos ya cumplidos y pendientes de disfrutar. Se suman | 0 |
+| `pending.vacationDaysTakenThisYear` | Días tomados por adelantado, a cuenta del año de servicio que aún no termina. Se restan. Los que se disfrutaron este año pero eran del periodo anterior no van aquí | 0 |
+| `pending.aguinaldoPaid` | Aguinaldo del año de terminación ya pagado, en pesos. Se descuenta, y usa primero la exención de 30 UMA | 0 |
 | `options.seniorityPremiumBase` | `daily` (cuota diaria) o `integrated` (integrado) | `daily` |
 | `options.mutualAgreementTreatedAs` | `voluntary` o `employer-initiated` | `voluntary` |
 | `options.includeTwentyDaysPerYear` | Incluir el art. 50 fr. II | `true` sólo en `worker-rescission` |
@@ -134,7 +136,9 @@ npm run dev        # http://localhost:5173
 npm run build:web  # sitio estático en web-dist/, publicable en cualquier lado
 ```
 
-El resultado es una carpeta estática sin servidor y sin peticiones a terceros: las fuentes van incluidas y un service worker guarda la app para usarla sin conexión. La URL se actualiza mientras capturas (`?i=2019-03-01&f=2026-10-31&s=25000&p=m&m=inj`), así que puedes compartir un cálculo sin enviar nombres ni datos personales. "Imprimir o guardar PDF" genera un desglose limpio en blanco y negro.
+El resultado es una carpeta estática, sin servidor propio y sin peticiones a terceros: las fuentes van incluidas y un service worker guarda la app para usarla sin conexión. La URL se actualiza mientras capturas (`#i=2019-03-01&f=2026-10-31&s=25000&p=m&m=inj`), así que puedes compartir un cálculo sin nombres. Lo que va después de `#` no llega al servidor. Los enlaces anteriores, con `?`, se siguen leyendo: la primera vez que se abren el servidor sí recibe esos datos, y la página los pasa de inmediato a `#`.
+
+Los importes se escriben con coma para miles y punto para decimales (`25,000.50`). Lo que admite dos lecturas (`25000,50`, `25.000`) se rechaza con un aviso, en el formulario y en los enlaces. "Imprimir o guardar PDF" genera un desglose limpio en blanco y negro.
 
 ## Ejemplo resuelto
 
@@ -166,7 +170,7 @@ Fíjate en lo que **no** hace: no suma los 20 días por año (sólo proceden si 
 flowchart TD
   IN["Datos: fechas, salario y periodo, motivo, zona, prestaciones"] --> SD["Salario diario SD<br/>mensual / 30, semanal / 7 (art. 89)"]
   IN --> ST["Antigüedad<br/>años cumplidos + fracción exacta"]
-  ST --> VD["Días de vacaciones del año de servicio<br/>(art. 76, reforma 2023)"]
+  ST --> VD["Días de vacaciones del año de servicio<br/>(art. 76, tabla según la fecha)"]
   SD --> SDI["Salario integrado SDI<br/>SD × (1 + aguinaldo/365 + vacaciones × prima/365) + otras/30<br/>(arts. 84 y 89)"]
   VD --> SDI
   SD --> FIN["Finiquito: prestaciones devengadas<br/>salarios pendientes (82, 88) · aguinaldo (87)<br/>vacaciones (76, 79) · prima vacacional (80)"]
@@ -198,11 +202,11 @@ Texto de la Ley Federal del Trabajo cotejado con la versión vigente de la Cáma
 | Salario diario integrado (SDI) | SD × (1 + días de aguinaldo / 365 + días de vacaciones × % de prima / 365) + otras prestaciones mensuales / 30. Puedes capturar tu SDI real | LFT arts. 84 y 89 |
 | Salarios pendientes | Días no pagados × SD | LFT arts. 82 y 88 |
 | Aguinaldo | Días anuales (mínimo 15) × días trabajados en el año calendario / 365 (366 en bisiestos) × SD | LFT art. 87 |
-| Vacaciones | Días del año de servicio en curso × fracción transcurrida − días ya disfrutados, × SD. Si la terminación cierra un año completo, se paga el periodo completo de ese año. Los días no disfrutados de años anteriores se capturan | LFT arts. 76, 79 y 81 |
+| Vacaciones | Días del año de servicio en curso × fracción transcurrida − días tomados por adelantado, × SD. Si la terminación cierra un año completo, se paga el periodo completo de ese año. Los días de periodos ya cumplidos y no disfrutados se capturan | LFT arts. 76, 79 y 81 |
 | Prima vacacional | Al menos 25% del pago de vacaciones | LFT art. 80 |
-| Prima de antigüedad | 12 días × años de servicio (fracción proporcional) × salario base, con piso de un salario mínimo y tope de dos de la zona. Procede en todo despido (justificado o no), en la rescisión por el trabajador y, en el retiro voluntario, sólo con 15 años o más | LFT arts. 162, 485 y 486; 2a./J. 48/2011 (reg. 162319); jurisprudencias reg. 243041 (pago proporcional) y reg. 243029 (sin requisito de 15 años en el despido) |
+| Prima de antigüedad | 12 días × años de servicio (fracción proporcional) × salario base, con piso de un salario mínimo y tope de dos de la zona. Procede en todo despido (justificado o no), en la rescisión por el trabajador y, en el retiro voluntario, sólo con 15 años o más | LFT arts. 162, 485 y 486; 2a./J. 48/2011 (reg. 162319); jurisprudencias reg. 243041 (pago proporcional) y reg. 243029 (sin requisito de 15 años en el despido); art. 5o. transitorio de 1970, fr. V (ingresos anteriores al 01-05-1970: en despido o separación justificada se cuenta desde esa fecha) |
 | Indemnización constitucional | 3 meses = 90 días × SDI, en despido injustificado (si se elige indemnización en vez de reinstalación) o rescisión por el trabajador | CPEUM art. 123 A fr. XXII; LFT arts. 48, 50 fr. III, 52 y 89; PR.L.CS. J/26 L (11a.) por analogía |
-| 20 días por año | 20 días × años (fracción proporcional) × SDI. Obligatoria en la rescisión por el trabajador; en el despido injustificado sólo si el patrón se niega a reinstalar (art. 49) o si se pacta | LFT arts. 49, 50 fr. II y 52; PR.L.CS. J/37 L (11a.) (reg. 2027249) |
+| 20 días por año | 20 días × años (fracción proporcional) × SDI. Obligatoria en la rescisión por el trabajador (si la quitas, el resultado lo advierte); en el despido injustificado sólo si el patrón se niega a reinstalar (art. 49) o si se pacta | LFT arts. 49, 50 fr. II y 52; PR.L.CS. J/37 L (11a.) (reg. 2027249) |
 | Salarios vencidos | Escenario: min(meses, 12) × 30 × SDI | LFT art. 48, párrafo segundo; PR.L.CS. J/26 L (11a.) (reg. 2026784) |
 | Intereses | Escenario: 2% × (meses − 12) × 15 meses × 30 × SDI, interés simple | LFT art. 48, párrafo tercero; tesis V.3o.C.T.19 L (10a.) (reg. 2021747) |
 | Partes exentas de ISR | Aguinaldo hasta 30 UMA; prima vacacional hasta 15 UMA; prima de antigüedad e indemnizaciones hasta 90 UMA por año de servicio (fracción de más de seis meses cuenta como año). Salarios, vacaciones y salarios vencidos están gravados | LISR art. 93 fr. XIII y XIV; decreto de desindexación (DOF 27-01-2016) |
@@ -213,10 +217,18 @@ Tabla de vacaciones de la reforma de 2022 (vigente desde el 1 de enero de 2023),
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Días | 12 | 14 | 16 | 18 | 20 | 22 | 24 | 26 | 28 | 30 | 32 |
 
+Si la terminación es anterior al 1 de enero de 2023 se usa la tabla previa, y el resultado lo dice:
+
+| Año de servicio | 1 | 2 | 3 | 4 | 5-9 | 10-14 | 15-19 | 20-24 |
+|---|---|---|---|---|---|---|---|---|
+| Días | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20 |
+
 ## Criterios debatibles, como opciones
 
 | Punto | Por omisión | Alternativa | Por qué es debatible |
 |---|---|---|---|
+| Comisiones (art. 289) | Lo capturado en otras prestaciones sólo integra el SDI, y el resultado avisa | `salary.commissionsMonthlyAverage`: el promedio se suma al salario diario de todos los conceptos, y se muestra el total de la otra lectura | El art. 289 fija el salario diario de los agentes de comercio con el promedio del último año. Falta validar su alcance para aguinaldo, vacaciones y prima vacacional. |
+| Año de servicio que cruza el 1 de enero de 2023 | Tabla nueva para todo el año de servicio | ninguna; el aviso muestra los días que resultan por tramos | El decreto (DOF 27-12-2022, transitorio Segundo) aplica la reforma a los contratos vigentes en esa fecha si favorece a la persona trabajadora, pero no dice cómo tratar el año en curso. |
 | Salario base de la prima de antigüedad | Cuota diaria (`daily`) | `integrated` | No hay jurisprudencia. Las tesis aisladas reg. 242881, 215596 y 248481 excluyen el salario integrado; la reg. 243324 lo incluye. Con salarios mayores a dos mínimos, el tope vuelve irrelevante la elección. |
 | Mutuo acuerdo (art. 53 fr. I) | Se trata como retiro voluntario: la prima requiere 15 años (tesis aislada reg. 243325) | `employer-initiated`: la prima procede sin importar la antigüedad (art. 162 fr. III; jurisprudencia reg. 243029, por analogía) | Depende de quién decidió en los hechos la separación. La reg. 243029 habla de rescisión con o sin justificación y de separación justificada, no de convenios. |
 | 20 días por año en el despido injustificado | No se incluyen | `includeTwentyDaysPerYear: true` | Sólo proceden si el patrón se niega a reinstalar en los casos del art. 49, o si se negocian. En la rescisión por el trabajador se incluyen solos (art. 52). |
@@ -239,7 +251,7 @@ Los criterios judiciales se citan por su registro digital en el Semanario Judici
 
 ## Datos oficiales: salario mínimo y UMA
 
-Valores cotejados con sus publicaciones oficiales el 17-11-2026. Viven en [`src/data/indicators.ts`](src/data/indicators.ts) con su fuente; para fechas fuera de estas tablas hay que capturar el valor, nunca se adivina.
+Valores cotejados con sus publicaciones oficiales el 23-12-2026. Viven en [`src/data/indicators.ts`](src/data/indicators.ts) con su fuente; para fechas fuera de estas tablas hay que capturar el valor, nunca se adivina, y el resultado avisa que falta.
 
 | Indicador | Valor diario | Vigencia | Publicación | Fuente |
 |---|---|---|---|---|
@@ -254,16 +266,18 @@ Valores cotejados con sus publicaciones oficiales el 17-11-2026. Viven en [`src/
 | UMA 2024 | $108.57 | 01-02-2024 a 31-01-2025 | DOF 10-01-2024 | [Copia del INEGI del aviso en el DOF](https://sc.inegi.org.mx/repositorioNormateca/UMA24.pdf) |
 | Ley Federal del Trabajo | texto vigente | última reforma DOF 14-05-2026 | | [Cámara de Diputados](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFT.pdf) |
 
-La UMA cambia cada 1 de febrero, así que una terminación en enero usa la UMA del año anterior. La CONASAMI publicará el salario mínimo 2027 en diciembre de 2026; mientras no se agregue, las terminaciones de 2027 con prima de antigüedad requieren `indicators.minimumWageDaily`.
+La UMA cambia cada 1 de febrero, así que una terminación en enero usa la UMA del año anterior. La UMA que regirá desde el 1 de febrero de 2027 todavía no se publica [BRECHA DE DATO]: para terminaciones desde esa fecha no se estiman las partes exentas de ISR, y el resultado lo dice, salvo que captures `indicators.umaDaily`. Sin salario mínimo cargado (antes de 2025 o después de 2027), la prima de antigüedad requiere `indicators.minimumWageDaily`; en los demás casos el resultado avisa que no se revisó el mínimo.
 
 ## Limitaciones
 
 - **Sólo relaciones por tiempo indeterminado.** No modela contratos por tiempo u obra determinados (art. 50 fr. I), plataformas digitales (art. 50 fr. IV), trabajo del hogar ni otros regímenes especiales.
-- **El salario variable** lo promedias tú (art. 89, párrafo segundo: últimos 30 días efectivamente trabajados) y lo capturas como salario u otras prestaciones.
+- **El salario variable** lo promedias tú (art. 89, párrafo segundo: últimos 30 días efectivamente trabajados; en comisiones, art. 289: último año) y lo capturas como salario o en su campo.
 - **El SDI es una estimación** salvo que captures el tuyo. El SDI real puede incluir conceptos que esta herramienta no ve.
 - **ISR:** sólo se estiman las partes exentas. La retención real depende de los arts. 95 y 96 de la LISR y del resto de tus ingresos del año. No es asesoría fiscal.
-- **No incluye:** PTU (que el convenio debe desglosar, art. 987), aguinaldo ya pagado en el año, fondo de ahorro, IMSS/INFONAVIT, muerte del trabajador (art. 162 fr. V) ni la regla del 10% para diferir la prima en retiros voluntarios masivos (art. 162 fr. IV).
+- **No incluye:** PTU (que el convenio debe desglosar, art. 987), incapacidad (arts. 54 y 472 a 515), fondo de ahorro, IMSS/INFONAVIT, muerte del trabajador (art. 162 fr. V) ni la regla del 10% para diferir la prima en retiros voluntarios masivos (art. 162 fr. IV).
 - **La prescripción** de vacaciones no disfrutadas y demás acciones (arts. 516 a 518) no se valida.
+- **Rescisión por causa del patrón:** el resultado supone que la causa se prueba y que la separación fue dentro de los 30 días siguientes (arts. 52 y 517 fr. II). No lo verifica.
+- **Terminaciones antiguas:** antes del 17-01-2006 hay error, porque las reglas no se cotejaron con un texto anterior de la LFT. Antes del 01-12-2012 no se calcula el escenario de juicio (los salarios vencidos no tenían tope) y antes del 28-01-2016 no se estiman exenciones (no existía la UMA).
 - **Salario durante el juicio:** los tres meses y los salarios vencidos usan el salario a la fecha de terminación. El art. 48 habla del salario a la fecha en que se realice el pago, así que no se modelan aumentos durante un juicio largo.
 - **Salarios mínimos profesionales** (2a./J. 49/2013, reg. 2003698): se capturan como valor manual; la tabla sólo trae el general y el de la ZLFN. Según esa jurisprudencia, también corresponden a actividades análogas a las de la lista de la CONASAMI, que no es taxativa.
 
@@ -278,7 +292,7 @@ npm run readme:sync  # reescribe los bloques del ejemplo en ambos README
 npm run build:web && npm run screenshots   # revisiones en navegador sin interfaz + capturas
 ```
 
-- **Pruebas** ([`test/`](test)): 123 pruebas en 9 archivos, con cobertura de 100% en líneas. Incluyen seis ejemplos resueltos a mano con la aritmética en comentarios, casos límite (ingreso y baja el mismo día, años bisiestos e ingresos un 29 de febrero, exactamente 15 años, piso y tope del salario mínimo, cada opción, ambos idiomas), pruebas basadas en propiedades con [fast-check](https://fast-check.dev) (los totales cuadran, nada es negativo, más salario o más antigüedad nunca reduce el resultado, lo exento nunca supera lo bruto) y pruebas del estado de la URL. CI exige umbrales de cobertura.
+- **Pruebas** ([`test/`](test)): 191 pruebas en 11 archivos, con cobertura de 100% en líneas. Incluyen seis ejemplos resueltos a mano con la aritmética en comentarios, casos límite (ingreso y baja el mismo día, años bisiestos e ingresos un 29 de febrero, exactamente 15 años, piso y tope del salario mínimo, cada opción, ambos idiomas), pruebas basadas en propiedades con [fast-check](https://fast-check.dev) (los totales cuadran, nada es negativo, más salario o más antigüedad nunca reduce el resultado, lo exento nunca supera lo bruto) pruebas del estado de la URL y pruebas de regresión de la auditoría del 23-12-2026. CI exige umbrales de cobertura.
 - **Revisiones en navegador** ([`scripts/screenshots.ts`](scripts/screenshots.ts)): sin errores en consola, sin desplazamiento horizontal a 390 px, todos los controles con etiqueta, navegación con teclado de los motivos y vista de impresión sin el formulario.
 - **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): tipos, lint, pruebas con cobertura y build en Node 22 y 24. [`pages.yml`](.github/workflows/pages.yml) publica la calculadora en GitHub Pages.
 

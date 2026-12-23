@@ -30,7 +30,7 @@ A TypeScript library plus a static web calculator. Every line item comes with it
 - **Exact to the centavo.** No floating point: all quantities are exact fractions on `BigInt`, rounded once per line item under documented rules.
 - **Cites its sources.** Each item carries its statutory basis (LFT, CPEUM, LISR) and the judicial criteria it relies on. Minimum wage and UMA values carry their DOF publication date.
 - **Honest about the gray areas.** Where courts disagree, the calculator says so and lets you pick (base salary of the _prima de antigüedad_, mutual agreement, the 20 days per year, a litigation scenario).
-- **Private by design.** The web app runs entirely in the browser, works offline, and shareable links carry only dates and numbers.
+- **Private by design.** The calculation runs entirely in the browser and works offline. The data travels in the link after `#`, the part browsers do not send to the server, and it is only dates and numbers. Whoever receives the link can see them.
 
 **Try it:** https://beg-lag.github.io/finiquito-mx/ (the Spanish interface has an English toggle).
 
@@ -102,7 +102,7 @@ result.items[3];
 result.notices; // explanations and warnings, e.g. that the 20 days per year were not included and why
 ```
 
-Everything is typed: `SeveranceInput`, `SeveranceResult`, `LineItem`, `Notice`, `TaxEstimate`. Invalid input throws a `SeveranceInputError` with the offending `field`.
+Everything is typed: `SeveranceInput`, `SeveranceResult`, `LineItem`, `Notice`, `TaxEstimate`. Invalid or impossible input throws a `SeveranceInputError` with the offending `field` and, when more explanation is needed, a `code`.
 
 <details>
 <summary>All inputs</summary>
@@ -111,15 +111,17 @@ Everything is typed: `SeveranceInput`, `SeveranceResult`, `LineItem`, `Notice`, 
 |---|---|---|
 | `startDate`, `endDate` | First and last day of work, `YYYY-MM-DD` | required |
 | `salary.amount`, `salary.period` | Ordinary salary and its period: `daily`, `weekly`, `biweekly`, `monthly` | required |
+| `salary.commissionsMonthlyAverage` | Commissions: monthly average of the last year, or of the time worked if shorter (art. 289). Added to the daily salary of every item. Reading pending validation | 0 |
 | `reason` | `resignation`, `mutual-agreement`, `justified-dismissal`, `unjustified-dismissal`, `worker-rescission` | required |
 | `zone` | `general` or `zlfn` | `general` |
 | `benefits.aguinaldoDays` | Aguinaldo days if above the legal 15 | 15 |
 | `benefits.vacationPremiumPercent` | Prima vacacional if above the legal 25% | 25 |
-| `benefits.otherMonthly` | Other benefits that integrate salary (art. 84), monthly | 0 |
-| `benefits.integratedDailySalary` | Your actual SDI; replaces the estimate | estimated |
+| `benefits.otherMonthly` | Other benefits that integrate salary (art. 84), monthly. They only reach the SDI | 0 |
+| `benefits.integratedDailySalary` | Your actual SDI; replaces the estimate. Lower than the daily salary is an error; out of proportion, a warning | estimated |
 | `pending.wageDays` | Days worked and not paid | 0 |
-| `pending.vacationDaysFromPriorYears` | Untaken vacation days from completed years | 0 |
-| `pending.vacationDaysTakenThisYear` | Vacation days already taken in the service year in progress | 0 |
+| `pending.vacationDaysFromPriorYears` | Days of already completed service years, still pending. Added | 0 |
+| `pending.vacationDaysTakenThisYear` | Days taken in advance, on account of the service year still in progress. Deducted. Days enjoyed this year that belonged to the previous year do not go here | 0 |
+| `pending.aguinaldoPaid` | Aguinaldo of the year of termination already paid, in pesos. Deducted, and it uses the 30-UMA exemption first | 0 |
 | `options.seniorityPremiumBase` | `daily` or `integrated` | `daily` |
 | `options.mutualAgreementTreatedAs` | `voluntary` or `employer-initiated` | `voluntary` |
 | `options.includeTwentyDaysPerYear` | Include art. 50 fr. II | `true` only for `worker-rescission` |
@@ -137,7 +139,9 @@ npm run dev        # http://localhost:5173
 npm run build:web  # static site in web-dist/, deployable anywhere
 ```
 
-The build is a static folder with no server and no third-party requests: fonts are self-hosted and a service worker precaches the app for offline use. The URL updates as you type (`?i=2019-03-01&f=2026-10-31&s=25000&p=m&m=inj`), so a calculation can be shared without sending names or any personal data. "Print or save PDF" produces a clean black-on-white breakdown.
+The build is a static folder, with no server of its own and no third-party requests: fonts are self-hosted and a service worker precaches the app for offline use. The URL updates as you type (`#i=2019-03-01&f=2026-10-31&s=25000&p=m&m=inj`), so a calculation can be shared without names. What follows `#` never reaches the server. Earlier links, with `?`, still work: the first time one is opened the server does receive that data, and the page moves it behind `#` right away.
+
+Amounts use commas for thousands and a dot for decimals (`25,000.50`). Anything with two readings (`25000,50`, `25.000`) is rejected with a message, in the form and in links. "Print or save PDF" produces a clean black-on-white breakdown.
 
 ## Worked example
 
@@ -169,7 +173,7 @@ Notice what it does **not** do: it does not add the 20 days per year (they are o
 flowchart TD
   IN["Inputs: dates, salary and period, reason, zone, benefits"] --> SD["Daily salary SD<br/>monthly / 30, weekly / 7 (art. 89)"]
   IN --> ST["Service time<br/>completed years + exact fraction"]
-  ST --> VD["Vacation days of the service year<br/>(art. 76, 2023 reform)"]
+  ST --> VD["Vacation days of the service year<br/>(art. 76, table by date)"]
   SD --> SDI["Integrated salary SDI<br/>SD × (1 + aguinaldo/365 + vacation × prima/365) + other/30<br/>(arts. 84, 89)"]
   VD --> SDI
   SD --> FIN["Finiquito: earned benefits<br/>pending wages (82, 88) · aguinaldo (87)<br/>vacations (76, 79) · prima vacacional (80)"]
@@ -201,11 +205,11 @@ Text of the Ley Federal del Trabajo checked against the official version of the 
 | Integrated daily salary (SDI) | SD × (1 + aguinaldo days / 365 + vacation days × prima % / 365) + other monthly benefits / 30. Your actual SDI can be entered instead | LFT arts. 84, 89 |
 | Pending wages | Unpaid days × SD | LFT arts. 82, 88 |
 | Aguinaldo | Annual days (min. 15) × days worked in the calendar year / 365 (366 in leap years) × SD | LFT art. 87 |
-| Vacations | Days of the service year in progress × elapsed fraction − days already taken, × SD. If the end date closes a full year, that year's full entitlement is owed. Untaken days from earlier years are an input | LFT arts. 76, 79, 81 |
+| Vacations | Days of the service year in progress × elapsed fraction − days taken in advance, × SD. If the end date closes a full year, that year's full entitlement is owed. Untaken days of completed years are an input | LFT arts. 76, 79, 81 |
 | Prima vacacional | At least 25% of the vacation pay | LFT art. 80 |
-| Prima de antigüedad | 12 days × years of service (fraction pro-rated) × daily base, floored at one and capped at two minimum wages of the zone. Owed on any dismissal (justified or not), on rescission by the worker, and on voluntary separation only after 15 years | LFT arts. 162, 485, 486; 2a./J. 48/2011 (reg. 162319); jurisprudencia reg. 243041 (pro-rating) and reg. 243029 (no 15-year requirement on dismissal) |
+| Prima de antigüedad | 12 days × years of service (fraction pro-rated) × daily base, floored at one and capped at two minimum wages of the zone. Owed on any dismissal (justified or not), on rescission by the worker, and on voluntary separation only after 15 years | LFT arts. 162, 485, 486; 2a./J. 48/2011 (reg. 162319); jurisprudencia reg. 243041 (pro-rating) and reg. 243029 (no 15-year requirement on dismissal); fifth transitory article of 1970, fr. V (hired before 1970-05-01: on dismissal or justified separation it counts from that date) |
 | Constitutional indemnity | 3 months = 90 days × SDI, on unjustified dismissal (worker chooses indemnity over reinstatement) or rescission by the worker | CPEUM art. 123 A fr. XXII; LFT arts. 48, 50 fr. III, 52, 89; PR.L.CS. J/26 L (11a.) by analogy |
-| 20 days per year | 20 days × years (fraction pro-rated) × SDI. Mandatory on rescission by the worker; on unjustified dismissal only if the employer refuses reinstatement (art. 49) or if agreed | LFT arts. 49, 50 fr. II, 52; PR.L.CS. J/37 L (11a.) (reg. 2027249) |
+| 20 days per year | 20 days × years (fraction pro-rated) × SDI. Mandatory on rescission by the worker (the result warns if you remove it); on unjustified dismissal only if the employer refuses reinstatement (art. 49) or if agreed | LFT arts. 49, 50 fr. II, 52; PR.L.CS. J/37 L (11a.) (reg. 2027249) |
 | Back pay (_salarios vencidos_) | Scenario: min(months, 12) × 30 × SDI | LFT art. 48, 2nd paragraph; PR.L.CS. J/26 L (11a.) (reg. 2026784) |
 | Interest | Scenario: 2% × (months − 12) × 15 months × 30 × SDI, simple interest | LFT art. 48, 3rd paragraph; tesis V.3o.C.T.19 L (10a.) (reg. 2021747) |
 | ISR-exempt portions | Aguinaldo up to 30 UMA; prima vacacional up to 15 UMA; prima de antigüedad and indemnities up to 90 UMA per year of service (a fraction over six months counts as a year). Wages, vacation pay and back pay are taxable | LISR art. 93 fr. XIII, XIV; de-indexation decree (DOF 2016-01-27) |
@@ -216,10 +220,18 @@ Vacation schedule after the 2022 reform (in force since 2023-01-01), implemented
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Days | 12 | 14 | 16 | 18 | 20 | 22 | 24 | 26 | 28 | 30 | 32 |
 
+Terminations before 2023-01-01 use the previous table, and the result says so:
+
+| Service year | 1 | 2 | 3 | 4 | 5-9 | 10-14 | 15-19 | 20-24 |
+|---|---|---|---|---|---|---|---|---|
+| Days | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20 |
+
 ## Debatable points, exposed as options
 
 | Point | Default | Alternative | Why it is debatable |
 |---|---|---|---|
+| Commissions (art. 289) | Amounts entered as other benefits only integrate the SDI, and the result warns | `salary.commissionsMonthlyAverage`: the average is added to the daily salary of every item, and the total of the other reading is shown | Art. 289 sets the daily salary of sales agents as the average of the last year. Its reach for aguinaldo, vacation and vacation premium is pending validation. |
+| Service year that crosses 2023-01-01 | New table for the whole service year | none; the notice shows the days that result from splitting it | The decree (DOF 2022-12-27, second transitory article) applies the reform to contracts in force on that date when it favors the worker, but does not say how to treat the year in progress. |
 | Base salary of the _prima de antigüedad_ | Ordinary daily salary (`daily`) | `integrated` | No binding precedent. Tesis aisladas reg. 242881, 215596 and 248481 exclude the integrated salary; reg. 243324 includes it. With salaries above two minimum wages the cap makes the choice irrelevant. |
 | Mutual agreement (art. 53 fr. I) | Treated as voluntary separation: the prima needs 15 years (tesis aislada reg. 243325) | `employer-initiated`: the prima is owed regardless of tenure (art. 162 fr. III; jurisprudencia reg. 243029, by analogy) | Depends on who actually decided the separation. Reg. 243029 covers dismissal with or without cause and justified separation, not agreements. |
 | 20 days per year on unjustified dismissal | Not included | `includeTwentyDaysPerYear: true` | Owed only when the employer refuses reinstatement in the cases of art. 49, or when negotiated. Included automatically for rescission by the worker (art. 52). |
@@ -242,7 +254,7 @@ Judicial criteria are cited by their registry number (_registro digital_) in the
 
 ## Official data: minimum wage and UMA
 
-Values checked against their official publications on 2026-11-17. They live in [`src/data/indicators.ts`](src/data/indicators.ts) with their sources; dates outside these tables require an explicit override, never a guess.
+Values checked against their official publications on 2026-12-23. They live in [`src/data/indicators.ts`](src/data/indicators.ts) with their sources; dates outside these tables require an explicit override, never a guess, and the result says what is missing.
 
 | Indicator | Value (daily) | In force | Published | Source |
 |---|---|---|---|---|
@@ -257,16 +269,18 @@ Values checked against their official publications on 2026-11-17. They live in [
 | UMA 2024 | $108.57 | 2024-02-01 to 2025-01-31 | DOF 2024-01-10 | [INEGI copy of the DOF notice](https://sc.inegi.org.mx/repositorioNormateca/UMA24.pdf) |
 | Ley Federal del Trabajo | text in force | last reform DOF 2026-05-14 | | [Cámara de Diputados](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFT.pdf) |
 
-The UMA changes every February 1, so a termination in January uses the previous year's UMA. The 2027 minimum wage will be published by CONASAMI in December 2026; until it is added, terminations in 2027 that owe a _prima de antigüedad_ require `indicators.minimumWageDaily`.
+The UMA changes every February 1, so a termination in January uses the previous year's UMA. The UMA in force from 2027-02-01 is not published yet [DATA GAP]: for terminations from that date the ISR-exempt portions are not estimated, and the result says so, unless you pass `indicators.umaDaily`. Without a bundled minimum wage (before 2025 or after 2027), the _prima de antigüedad_ requires `indicators.minimumWageDaily`; otherwise the result warns that the minimum was not checked.
 
 ## Limitations
 
 - **Indefinite-term employment only.** Fixed-term or project contracts (art. 50 fr. I), platform workers (art. 50 fr. IV), domestic work and other special regimes are not modeled.
-- **Variable pay** must be averaged by you (art. 89, 2nd paragraph: last 30 days actually worked) and entered as the salary or as other benefits.
+- **Variable pay** must be averaged by you (art. 89, 2nd paragraph: last 30 days actually worked; for commissions, art. 289: last year) and entered as the salary or in its own field.
 - **The SDI is an estimate** unless you enter yours. Real SDIs may include items this tool cannot see.
 - **ISR:** only the exempt portions are estimated. The actual withholding depends on LISR arts. 95 and 96 and on the rest of the year's income. Not tax advice.
-- **Not included:** PTU (profit sharing, which a settlement must itemize under art. 987), aguinaldo already paid during the year, savings funds, IMSS/INFONAVIT, death of the worker (art. 162 fr. V), and the 10% rule for deferring the prima on mass voluntary retirements (art. 162 fr. IV).
+- **Not included:** PTU (profit sharing, which a settlement must itemize under art. 987), disability (arts. 54 and 472 to 515), savings funds, IMSS/INFONAVIT, death of the worker (art. 162 fr. V), and the 10% rule for deferring the prima on mass voluntary retirements (art. 162 fr. IV).
 - **Prescription** of untaken vacations and other claims (arts. 516 to 518) is not validated.
+- **Rescission caused by the employer:** the result assumes that the cause is proven and that the worker left within 30 days (arts. 52 and 517 fr. II). It does not check either.
+- **Old terminations:** before 2006-01-17 there is an error, because the rules were not checked against an older text of the LFT. Before 2012-12-01 the litigation scenario is not computed (back pay had no cap), and before 2016-01-28 exemptions are not estimated (the UMA did not exist).
 - **Salary during a trial:** the three months and the back pay use the salary on the end date. Art. 48 refers to the salary at the date of payment, so raises during a long trial are not modeled.
 - **Professional minimum wages** (2a./J. 49/2013, reg. 2003698) can be passed as an override; the table bundles only the general and ZLFN minimum wages. Under that jurisprudencia they also apply to work analogous to the occupations on the CONASAMI list, which is not exhaustive.
 
@@ -281,7 +295,7 @@ npm run readme:sync  # rewrite the example blocks in both READMEs
 npm run build:web && npm run screenshots   # headless-browser smoke checks + screenshots
 ```
 
-- **Tests** ([`test/`](test)): 123 tests in 9 files, with 100% line coverage. They include six hand-checked worked examples with the arithmetic in comments, edge cases (same-day employment, leap years and February 29 hires, exactly 15 years, the minimum-wage floor and cap, every option, both languages), property-based tests with [fast-check](https://fast-check.dev) (totals add up, nothing is negative, more salary or more tenure never lowers the result, exempt never exceeds gross), and tests of the shareable-URL state. Coverage thresholds are enforced in CI.
+- **Tests** ([`test/`](test)): 191 tests in 11 files, with 100% line coverage. They include six hand-checked worked examples with the arithmetic in comments, edge cases (same-day employment, leap years and February 29 hires, exactly 15 years, the minimum-wage floor and cap, every option, both languages), property-based tests with [fast-check](https://fast-check.dev) (totals add up, nothing is negative, more salary or more tenure never lowers the result, exempt never exceeds gross), tests of the shareable-URL state, and regression tests of the 2026-12-23 audit. Coverage thresholds are enforced in CI.
 - **Browser checks** ([`scripts/screenshots.ts`](scripts/screenshots.ts)): no console errors, no horizontal scroll at 390 px, every control labelled, keyboard navigation of the reason radios, and a print view without the form.
 - **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): typecheck, lint, tests with coverage and build on Node 22 and 24. [`pages.yml`](.github/workflows/pages.yml) deploys the calculator to GitHub Pages.
 

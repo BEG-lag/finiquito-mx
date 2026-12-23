@@ -78,7 +78,7 @@
                 <span data-i18n="form.amount">Salario ordinario</span>
                 <span class="money-input">
                   <span aria-hidden="true">$</span>
-                  <input type="text" inputmode="decimal" name="salary" id="salary" required aria-describedby="salary-hint" />
+                  <input type="text" inputmode="decimal" name="salary" id="salary" aria-describedby="salary-hint" />
                 </span>
               </label>
               <label class="field">
@@ -91,12 +91,12 @@
                 </select>
               </label>
             </div>
-            <p class="hint" id="salary-hint" data-i18n="form.amount.hint">Sin bonos ni vales: esos van en "otras prestaciones". Las comisiones van en el campo siguiente.</p>
+            <p class="hint" id="salary-hint" data-i18n="form.amount.hint">Sin bonos ni vales: esos van en "otras prestaciones". Las comisiones van en el campo siguiente; si es lo único que ganas, deja éste vacío.</p>
             <p class="error" id="error-salary" role="alert" hidden></p>
             <label class="field">
               <span data-i18n="form.commissions">Comisiones, promedio mensual (opcional)</span>
               <input type="text" inputmode="decimal" name="commissions" id="commissions" aria-describedby="commissions-hint" />
-              <small class="hint" id="commissions-hint" data-i18n="form.commissions.hint">Agentes de ventas (art. 289): promedio mensual del último año, o del tiempo trabajado si es menor. Se suma a tu salario diario. Si sólo ganas comisiones, captura ese promedio como salario mensual.</small>
+              <small class="hint" id="commissions-hint" data-i18n="form.commissions.hint">Agentes de ventas (art. 289): promedio mensual del último año, o del tiempo trabajado si es menor. Se suma a tu salario diario. Si sólo ganas comisiones, deja vacío el salario.</small>
             </label>
             <div class="segmented" role="radiogroup" aria-labelledby="zone-label">
               <span class="seg-label" id="zone-label" data-i18n="form.zone">Zona del salario mínimo</span>
@@ -245,6 +245,11 @@
               <li data-i18n="limits.term">Contratos por obra o tiempo determinado: su indemnización es distinta (art. 50 fr. I).</li>
               <li data-i18n="limits.death">Muerte del trabajador: la prima de antigüedad y otros pagos van a los beneficiarios (arts. 162 fr. V y 501).</li>
               <li data-i18n="limits.disability">Incapacidad: si la causa no es un riesgo de trabajo, un mes de salario y 12 días por año (art. 54); si lo es, hay indemnización propia (arts. 472 a 515).</li>
+              <li data-i18n="limits.priorAguinaldo">Aguinaldo de un año anterior que no te pagaron (art. 87): sólo se calcula el del año de la baja.</li>
+              <li data-i18n="limits.permanent">La prima de antigüedad es para trabajadores de planta (art. 162); si eras eventual o de temporada, valida si te corresponde.</li>
+              <li data-i18n="limits.variable">Salario variable: el promedio lo calculas tú. Regla general, 30 días efectivamente trabajados (art. 89, párrafo segundo); agentes de comercio, último año (art. 289).</li>
+              <li data-i18n="limits.platforms">Trabajo en plataformas digitales: tiene reglas propias (arts. 291-A y siguientes, y 50 fr. IV).</li>
+              <li data-i18n="limits.home">Trabajo del hogar: tiene reglas propias (arts. 331 a 343).</li>
               <li data-i18n="limits.other">Fondo de ahorro, IMSS, Infonavit y otros pagos de tu contrato.</li>
             </ul>
           </aside>

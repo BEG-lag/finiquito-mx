@@ -17,6 +17,15 @@ export const EARLIEST_END_DATE = '2006-01-17';
  */
 export const BACK_PAY_CAP_DATE = '2012-12-01';
 
+/**
+ * Labor justice reform (DOF 2019-05-01, in force the next day). Until then the
+ * law only knew the Juntas. They kept receiving cases until each court and
+ * Centro de Conciliación opened (eighth transitory article); the last deadline
+ * was four years for the federal ones (sixth transitory article).
+ */
+export const LABOR_REFORM_DATE = '2019-05-02';
+export const LABOR_COURTS_DEADLINE = '2023-05-02';
+
 /** The UMA exists since the constitutional reform of DOF 2016-01-27 (in force the next day). */
 export const UMA_START_DATE = '2016-01-28';
 

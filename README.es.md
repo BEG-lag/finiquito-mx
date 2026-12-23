@@ -108,13 +108,13 @@ Todo está tipado: `SeveranceInput`, `SeveranceResult`, `LineItem`, `Notice`, `T
 |---|---|---|
 | `startDate`, `endDate` | Primer y último día de trabajo, `AAAA-MM-DD` | obligatorio |
 | `salary.amount`, `salary.period` | Salario ordinario y su periodo: `daily`, `weekly`, `biweekly`, `monthly` | obligatorio |
-| `salary.commissionsMonthlyAverage` | Comisiones: promedio mensual del último año, o del tiempo trabajado si es menor (art. 289). Se suma al salario diario de todos los conceptos. Criterio por validar | 0 |
+| `salary.commissionsMonthlyAverage` | Comisiones: promedio mensual del último año, o del tiempo trabajado si es menor (art. 289). Se suma al salario diario de todos los conceptos. Si sólo hay comisiones, `salary.amount` va en 0. Criterio por validar | 0 |
 | `reason` | `resignation` (renuncia), `mutual-agreement` (mutuo acuerdo), `justified-dismissal` (despido justificado), `unjustified-dismissal` (despido injustificado), `worker-rescission` (rescisión por causa del patrón) | obligatorio |
 | `zone` | `general` o `zlfn` | `general` |
 | `benefits.aguinaldoDays` | Días de aguinaldo si son más de los 15 legales | 15 |
 | `benefits.vacationPremiumPercent` | Prima vacacional si es mayor al 25% legal | 25 |
 | `benefits.otherMonthly` | Otras prestaciones que integran el salario (art. 84), mensuales. Sólo entran al SDI | 0 |
-| `benefits.integratedDailySalary` | Tu SDI real; sustituye la estimación. Menor que el salario diario es error; desproporcionado, aviso | estimado |
+| `benefits.integratedDailySalary` | Tu SDI real; sustituye la estimación. Menor que el salario diario es error; desproporcionado o menor al que dan las prestaciones capturadas, aviso | estimado |
 | `pending.wageDays` | Días trabajados y no pagados | 0 |
 | `pending.vacationDaysFromPriorYears` | Días de periodos ya cumplidos y pendientes de disfrutar. Se suman | 0 |
 | `pending.vacationDaysTakenThisYear` | Días tomados por adelantado, a cuenta del año de servicio que aún no termina. Se restan. Los que se disfrutaron este año pero eran del periodo anterior no van aquí | 0 |
@@ -136,7 +136,7 @@ npm run dev        # http://localhost:5173
 npm run build:web  # sitio estático en web-dist/, publicable en cualquier lado
 ```
 
-El resultado es una carpeta estática, sin servidor propio y sin peticiones a terceros: las fuentes van incluidas y un service worker guarda la app para usarla sin conexión. La URL se actualiza mientras capturas (`#i=2019-03-01&f=2026-10-31&s=25000&p=m&m=inj`), así que puedes compartir un cálculo sin nombres. Lo que va después de `#` no llega al servidor. Los enlaces anteriores, con `?`, se siguen leyendo: la primera vez que se abren el servidor sí recibe esos datos, y la página los pasa de inmediato a `#`.
+El resultado es una carpeta estática, sin servidor propio y sin peticiones a terceros: las fuentes van incluidas y un service worker guarda la app para usarla sin conexión. Con conexión, la página se pide siempre primero a la red, para que nadie se quede con una versión anterior. La URL se actualiza mientras capturas (`#i=2019-03-01&f=2026-10-31&s=25000&p=m&m=inj`), así que puedes compartir un cálculo sin nombres. Lo que va después de `#` no llega al servidor. Los enlaces anteriores, con `?`, se siguen leyendo: la primera vez que se abren el servidor sí recibe esos datos, y la página los pasa de inmediato a `#`.
 
 Los importes se escriben con coma para miles y punto para decimales (`25,000.50`). Lo que admite dos lecturas (`25000,50`, `25.000`) se rechaza con un aviso, en el formulario y en los enlaces. "Imprimir o guardar PDF" genera un desglose limpio en blanco y negro.
 
@@ -228,6 +228,9 @@ Si la terminación es anterior al 1 de enero de 2023 se usa la tabla previa, y e
 | Punto | Por omisión | Alternativa | Por qué es debatible |
 |---|---|---|---|
 | Comisiones (art. 289) | Lo capturado en otras prestaciones sólo integra el SDI, y el resultado avisa | `salary.commissionsMonthlyAverage`: el promedio se suma al salario diario de todos los conceptos, y se muestra el total de la otra lectura | El art. 289 fija el salario diario de los agentes de comercio con el promedio del último año. Falta validar su alcance para aguinaldo, vacaciones y prima vacacional. |
+| Salario de los tres meses y de los salarios vencidos | El del día de la baja | ninguna; el resultado lo avisa | El art. 89 toma el salario del día en que nace el derecho. El art. 48 dice "a la fecha en que se realice el pago": un aumento posterior podría subir el importe. |
+| Vacaciones adelantadas en exceso | El excedente no se descuenta | ninguna | El art. 110, fr. I, permite descontar pagos en exceso, con límites; el art. 33 anula la renuncia a prestaciones devengadas. |
+| Ingreso un 29 de febrero | El aniversario se cuenta el 28 de febrero en años no bisiestos | ninguna; se avisa cuando eso decide la prima de antigüedad | La ley no lo resuelve. Con el 1 de marzo, los 15 años se cumplen un día después. |
 | Año de servicio que cruza el 1 de enero de 2023 | Tabla nueva para todo el año de servicio | ninguna; el aviso muestra los días que resultan por tramos | El decreto (DOF 27-12-2022, transitorio Segundo) aplica la reforma a los contratos vigentes en esa fecha si favorece a la persona trabajadora, pero no dice cómo tratar el año en curso. |
 | Salario base de la prima de antigüedad | Cuota diaria (`daily`) | `integrated` | No hay jurisprudencia. Las tesis aisladas reg. 242881, 215596 y 248481 excluyen el salario integrado; la reg. 243324 lo incluye. Con salarios mayores a dos mínimos, el tope vuelve irrelevante la elección. |
 | Mutuo acuerdo (art. 53 fr. I) | Se trata como retiro voluntario: la prima requiere 15 años (tesis aislada reg. 243325) | `employer-initiated`: la prima procede sin importar la antigüedad (art. 162 fr. III; jurisprudencia reg. 243029, por analogía) | Depende de quién decidió en los hechos la separación. La reg. 243029 habla de rescisión con o sin justificación y de separación justificada, no de convenios. |
@@ -270,11 +273,11 @@ La UMA cambia cada 1 de febrero, así que una terminación en enero usa la UMA d
 
 ## Limitaciones
 
-- **Sólo relaciones por tiempo indeterminado.** No modela contratos por tiempo u obra determinados (art. 50 fr. I), plataformas digitales (art. 50 fr. IV), trabajo del hogar ni otros regímenes especiales.
+- **Sólo relaciones por tiempo indeterminado.** No modela contratos por tiempo u obra determinados (art. 50 fr. I), plataformas digitales (arts. 291-A y siguientes, y 50 fr. IV), trabajo del hogar (arts. 331 a 343) ni otros regímenes especiales. La prima de antigüedad es para trabajadores de planta (art. 162).
 - **El salario variable** lo promedias tú (art. 89, párrafo segundo: últimos 30 días efectivamente trabajados; en comisiones, art. 289: último año) y lo capturas como salario o en su campo.
 - **El SDI es una estimación** salvo que captures el tuyo. El SDI real puede incluir conceptos que esta herramienta no ve.
 - **ISR:** sólo se estiman las partes exentas. La retención real depende de los arts. 95 y 96 de la LISR y del resto de tus ingresos del año. No es asesoría fiscal.
-- **No incluye:** PTU (que el convenio debe desglosar, art. 987), incapacidad (arts. 54 y 472 a 515), fondo de ahorro, IMSS/INFONAVIT, muerte del trabajador (art. 162 fr. V) ni la regla del 10% para diferir la prima en retiros voluntarios masivos (art. 162 fr. IV).
+- **No incluye:** PTU (que el convenio debe desglosar, art. 987), aguinaldo no pagado de años anteriores (art. 87), incapacidad (arts. 54 y 472 a 515), fondo de ahorro, IMSS/INFONAVIT, muerte del trabajador (art. 162 fr. V) ni la regla del 10% para diferir la prima en retiros voluntarios masivos (art. 162 fr. IV).
 - **La prescripción** de vacaciones no disfrutadas y demás acciones (arts. 516 a 518) no se valida.
 - **Rescisión por causa del patrón:** el resultado supone que la causa se prueba y que la separación fue dentro de los 30 días siguientes (arts. 52 y 517 fr. II). No lo verifica.
 - **Terminaciones antiguas:** antes del 17-01-2006 hay error, porque las reglas no se cotejaron con un texto anterior de la LFT. Antes del 01-12-2012 no se calcula el escenario de juicio (los salarios vencidos no tenían tope) y antes del 28-01-2016 no se estiman exenciones (no existía la UMA).
@@ -292,7 +295,7 @@ npm run readme:sync  # reescribe los bloques del ejemplo en ambos README
 npm run build:web && npm run screenshots   # revisiones en navegador sin interfaz + capturas
 ```
 
-- **Pruebas** ([`test/`](test)): 191 pruebas en 11 archivos, con cobertura de 100% en líneas. Incluyen seis ejemplos resueltos a mano con la aritmética en comentarios, casos límite (ingreso y baja el mismo día, años bisiestos e ingresos un 29 de febrero, exactamente 15 años, piso y tope del salario mínimo, cada opción, ambos idiomas), pruebas basadas en propiedades con [fast-check](https://fast-check.dev) (los totales cuadran, nada es negativo, más salario o más antigüedad nunca reduce el resultado, lo exento nunca supera lo bruto) pruebas del estado de la URL y pruebas de regresión de la auditoría del 23-12-2026. CI exige umbrales de cobertura.
+- **Pruebas** ([`test/`](test)): 216 pruebas en 12 archivos, con cobertura de 100% en líneas. Incluyen seis ejemplos resueltos a mano con la aritmética en comentarios, casos límite (ingreso y baja el mismo día, años bisiestos e ingresos un 29 de febrero, exactamente 15 años, piso y tope del salario mínimo, cada opción, ambos idiomas), pruebas basadas en propiedades con [fast-check](https://fast-check.dev) (los totales cuadran, nada es negativo, más salario o más antigüedad nunca reduce el resultado, lo exento nunca supera lo bruto) pruebas del estado de la URL y pruebas de regresión de las dos revisiones del 23-12-2026. CI exige umbrales de cobertura.
 - **Revisiones en navegador** ([`scripts/screenshots.ts`](scripts/screenshots.ts)): sin errores en consola, sin desplazamiento horizontal a 390 px, todos los controles con etiqueta, navegación con teclado de los motivos y vista de impresión sin el formulario.
 - **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): tipos, lint, pruebas con cobertura y build en Node 22 y 24. [`pages.yml`](.github/workflows/pages.yml) publica la calculadora en GitHub Pages.
 

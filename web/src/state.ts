@@ -216,6 +216,11 @@ export function encodeState(s: FormState, locale: Locale): string {
   return p.toString();
 }
 
+/** Whether there is enough to compute: both dates and a salary, commissions or both. */
+export function isComplete(s: FormState): boolean {
+  return s.start !== '' && s.end !== '' && (s.salary !== '' || s.commissions !== '');
+}
+
 /** Builds the library input. Empty optional fields are left out. */
 export function toInput(s: FormState): SeveranceInput {
   const opt = (v: string): string | undefined => (v.trim() === '' ? undefined : v.trim());

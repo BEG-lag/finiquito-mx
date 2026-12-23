@@ -882,6 +882,15 @@ details.more[open] > summary {
   font-family: var(--mono);
 }
 
+.warning-count {
+  display: block;
+  margin: -0.4rem 0 0.8rem;
+  padding: 0.25rem 0;
+  font: 500 13px var(--mono);
+  text-align: left;
+  color: var(--amber);
+}
+
 .limits {
   margin: 0.4rem 0 0;
   padding-left: 1.1rem;
@@ -1080,7 +1089,8 @@ details.more[open] > summary {
   .criteria li,
   .estimate .amount,
   .split .litigation dd,
-  .disclaimer strong {
+  .disclaimer strong,
+  .warning-count {
     color: #000 !important;
   }
 

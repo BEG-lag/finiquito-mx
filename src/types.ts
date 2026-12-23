@@ -40,6 +40,7 @@ export interface SeveranceInput {
      * worked, if shorter). LFT art. 289 takes that average as the daily salary
      * of sales agents, so it is added to the salary (divided by 30) for every
      * item. Commissions entered in `benefits.otherMonthly` only reach the SDI.
+     * For someone who only earns commissions, `amount` is 0.
      */
     readonly commissionsMonthlyAverage?: Decimalish;
   };
@@ -168,8 +169,12 @@ export type NoticeCode =
   | 'prior-vacation-unusual'
   | 'minimum-wage-unavailable'
   | 'commissions-as-salary'
+  | 'commissions-only'
   | 'commissions-check'
   | 'integrated-below-legal'
+  | 'integrated-below-benefits'
+  | 'salary-at-payment-date'
+  | 'leap-day-anniversary'
   | 'integrated-disproportionate'
   | 'other-benefits-ignored'
   | 'aguinaldo-paid-exceeds-due'

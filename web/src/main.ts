@@ -23,6 +23,7 @@ import {
   EMPTY,
   encodeState,
   EXAMPLE,
+  isComplete,
   linkState,
   NUMBER_FIELDS,
   pageUrl,
@@ -224,7 +225,7 @@ function update(typing = false): void {
     fail([...unreadable.keys()], messages.join(' '), typing);
     return;
   }
-  if (!state.start || !state.end || !state.salary) {
+  if (!isComplete(state)) {
     showInsteadOfResult(t(locale, 'result.empty'));
     return;
   }
@@ -283,6 +284,12 @@ resultBody.addEventListener('click', (e) => {
   const target = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
   if (!target) return;
   if (target.dataset['action'] === 'print') window.print();
+  if (target.dataset['action'] === 'notices') {
+    // A button and not a "#" link: the address holds the calculation.
+    const title = $('#notices-title', HTMLHeadingElement);
+    title.focus({ preventScroll: true });
+    title.scrollIntoView();
+  }
   if (target.dataset['action'] === 'copy') {
     const done = (): void => {
       target.textContent = t(locale, 'actions.copied');

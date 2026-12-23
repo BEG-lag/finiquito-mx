@@ -4,6 +4,8 @@
 // PRECACHE are filled in at build time (see vite.config.ts), so every
 // release gets a fresh cache.
 const VERSION = 'finiquito-mx-dev';
+// Other calculators share this origin: only caches with this prefix are ours.
+const PREFIX = 'finiquito-mx-';
 const SHELL = [
   './',
   './index.html',
@@ -23,7 +25,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -31,14 +33,15 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  // Navigations with a query string (shared links) are served by the app shell.
+  // Navigations are served by the app shell. The shell is requested without the
+  // query string: links created before 2026-12-23 carry the data there.
   const key = request.mode === 'navigate' ? './index.html' : request;
   event.respondWith(
     caches.open(VERSION).then(async (cache) => {
-      const cached = await cache.match(key, { ignoreSearch: request.mode === 'navigate' });
-      const network = fetch(request)
+      const cached = await cache.match(key);
+      const network = fetch(key)
         .then((response) => {
-          if (response.ok) cache.put(request.mode === 'navigate' ? './index.html' : request, response.clone());
+          if (response.ok) cache.put(key, response.clone());
           return response;
         })
         .catch(() => cached);

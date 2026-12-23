@@ -119,7 +119,7 @@ describe('8 and 11. service worker', () => {
       },
       self: {
         location: { origin: 'https://beg-lag.github.io' },
-        clients: { claim: () => undefined },
+        clients: { claim: () => undefined, matchAll: () => Promise.resolve([]) },
         skipWaiting: () => undefined,
         addEventListener: (name: string, fn: Handler) => (handlers[name] = fn),
       },
@@ -128,7 +128,7 @@ describe('8 and 11. service worker', () => {
   }
 
   it('deletes only its own old caches: other calculators share the origin', async () => {
-    const { handlers, deleted } = load(['finiquito-mx-dev', 'finiquito-mx-old', 'plazos-mx-1', 'usura-mx-2']);
+    const { handlers, deleted } = load(['finiquito-mx-r2-dev', 'finiquito-mx-old', 'plazos-mx-1', 'usura-mx-2']);
     let done: unknown;
     handlers['activate']?.({ waitUntil: (p: unknown) => (done = p) });
     await done;

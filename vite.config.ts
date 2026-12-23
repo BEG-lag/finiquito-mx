@@ -29,7 +29,7 @@ function precacheManifest(): Plugin {
       writeFileSync(
         sw,
         source
-          .replace("const VERSION = 'finiquito-mx-dev';", `const VERSION = 'finiquito-mx-${version}';`)
+          .replace("const VERSION = 'finiquito-mx-r2-dev';", `const VERSION = 'finiquito-mx-r2-${version}';`)
           .replace('const PRECACHE = [];', `const PRECACHE = ${JSON.stringify(files)};`),
       );
     },

@@ -32,7 +32,18 @@ export interface SeveranceInput {
   /** Last day of work (termination date), "YYYY-MM-DD". */
   readonly endDate: string;
   /** Ordinary salary (cuota diaria or its weekly/biweekly/monthly equivalent). */
-  readonly salary: { readonly amount: Decimalish; readonly period: PayPeriod };
+  readonly salary: {
+    readonly amount: Decimalish;
+    readonly period: PayPeriod;
+    /**
+     * Commissions, as the monthly average of the last year (or of the time
+     * worked, if shorter). LFT art. 289 takes that average as the daily salary
+     * of sales agents, so it is added to the salary (divided by 30) for every
+     * item. Commissions entered in `benefits.otherMonthly` only reach the SDI.
+     * For someone who only earns commissions, `amount` is 0.
+     */
+    readonly commissionsMonthlyAverage?: Decimalish;
+  };
   readonly reason: TerminationReason;
   /** Defaults to `general`. */
   readonly zone?: Zone;
@@ -43,16 +54,22 @@ export interface SeveranceInput {
     readonly vacationPremiumPercent?: Decimalish;
     /** Other benefits that integrate the salary (art. 84), as a monthly amount. Divided by 30. */
     readonly otherMonthly?: Decimalish;
-    /** Known salario diario integrado. When given, it replaces the estimate. */
+    /** Known salario diario integrado. Replaces the estimate. Lower than the daily salary is an error. */
     readonly integratedDailySalary?: Decimalish;
   };
   readonly pending?: {
     /** Days worked and not yet paid (salarios devengados). */
     readonly wageDays?: Decimalish;
-    /** Vacation days from completed service years that were never taken. */
+    /** Vacation days of already completed service years that were never taken. */
     readonly vacationDaysFromPriorYears?: Decimalish;
-    /** Vacation days already taken in the service year in progress (advance). */
+    /**
+     * Vacation days taken in advance, on account of the service year still in
+     * progress. Days enjoyed this year for an already completed year do not go
+     * here (arts. 76 and 81).
+     */
     readonly vacationDaysTakenThisYear?: Decimalish;
+    /** Aguinaldo of the calendar year of termination already paid, in pesos. Deducted from the aguinaldo. */
+    readonly aguinaldoPaid?: Decimalish;
   };
   /** Debatable points. Every default is documented in the README. */
   readonly options?: {
@@ -138,7 +155,35 @@ export interface LineItem {
   readonly estimate: boolean;
 }
 
+/** Machine-readable reason of the errors that need more than the field name to be explained. */
+export type SeveranceErrorCode =
+  | 'end-date-not-covered'
+  | 'integrated-below-daily'
+  | 'prior-vacation-impossible'
+  | 'wage-days-impossible';
+
 export type NoticeCode =
+  | 'vacation-table-before-2023'
+  | 'vacation-year-across-reform'
+  | 'vacation-advance-check'
+  | 'prior-vacation-unusual'
+  | 'minimum-wage-unavailable'
+  | 'commissions-as-salary'
+  | 'commissions-only'
+  | 'commissions-check'
+  | 'integrated-below-legal'
+  | 'integrated-below-benefits'
+  | 'salary-at-payment-date'
+  | 'leap-day-anniversary'
+  | 'integrated-disproportionate'
+  | 'other-benefits-ignored'
+  | 'aguinaldo-paid-exceeds-due'
+  | 'aguinaldo-check-paid'
+  | 'seniority-from-1970'
+  | 'worker-rescission-requirements'
+  | 'twenty-days-omitted-rescission'
+  | 'litigation-before-2012'
+  | 'tax-before-uma'
   | 'salary-below-minimum'
   | 'aguinaldo-raised-to-minimum'
   | 'premium-raised-to-minimum'

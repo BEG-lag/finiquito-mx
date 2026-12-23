@@ -99,7 +99,7 @@ try {
   await desktop.screenshot({ path: join(ASSETS, 'screenshot-desktop.png') });
 
   // Desktop, English, with the litigation scenario and the ISR table open.
-  await desktop.goto(`${url}?i=2019-03-01&f=2026-10-31&s=25000&p=m&m=inj&jm=18&lang=en`, { waitUntil: 'networkidle' });
+  await desktop.goto(`${url}#i=2019-03-01&f=2026-10-31&s=25000&p=m&m=inj&jm=18&lang=en`, { waitUntil: 'networkidle' });
   await desktop.evaluate(() => {
     document.querySelector<HTMLDetailsElement>('details.tax')?.setAttribute('open', '');
     // Unstick the result panel so the element screenshot shows all of it.
@@ -146,7 +146,7 @@ try {
     () => document.querySelector<HTMLInputElement>('input[name="reason"]:checked')?.value,
   );
   if (reason !== 'worker-rescission') problems.push(`keyboard: arrow key did not move the reason (${String(reason)})`);
-  if (!(await phone.evaluate(() => location.search.includes('m=res')))) {
+  if (!(await phone.evaluate(() => location.hash.includes('m=res')))) {
     problems.push('keyboard: URL did not follow the change');
   }
 } finally {

@@ -39,10 +39,10 @@ describe('input validation', () => {
   });
 
   it('requires a minimum wage when the prima de antigüedad is due and none is bundled', () => {
-    expect(() => run({ endDate: '2027-03-01', reason: 'unjustified-dismissal' })).toThrow(/minimumWageDaily/);
+    expect(() => run({ endDate: '2028-03-01', reason: 'unjustified-dismissal' })).toThrow(/minimumWageDaily/);
     // A resignation under 15 years does not need it.
-    expect(() => run({ endDate: '2027-03-01' })).not.toThrow();
-    expect(run({ endDate: '2027-03-01' }).indicators.minimumWage).toBeNull();
+    expect(() => run({ endDate: '2028-03-01' })).not.toThrow();
+    expect(run({ endDate: '2028-03-01' }).indicators.minimumWage).toBeNull();
   });
 });
 

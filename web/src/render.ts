@@ -133,8 +133,24 @@ function taxSection(r: SeveranceResult, locale: Locale): HTMLElement | null {
   );
 }
 
+const pesos = (amount: string): string => formatCentavos(q(amount).roundToCentavos());
+
+/** Short line under the total that says how many warnings follow and leads to them. */
+function warningCount(r: SeveranceResult, locale: Locale): HTMLElement | null {
+  const n = r.notices.filter((x) => x.level === 'warning').length;
+  if (n === 0) return null;
+  const text = n === 1 ? t(locale, 'notices.count.one') : t(locale, 'notices.count.many').replace('{n}', String(n));
+  return h('button', { type: 'button', class: 'link warning-count', 'data-action': 'notices' }, text);
+}
+
 function printSummary(r: SeveranceResult, s: FormState, locale: Locale, url: string): HTMLElement {
   const period = t(locale, `period.${s.period}` as UiKey);
+  const pay = [
+    s.salary !== '' && `${pesos(s.salary)} ${period.toLowerCase()}`,
+    s.commissions !== '' && `${t(locale, 'print.commissions')} ${pesos(s.commissions)}`,
+  ]
+    .filter((x) => x !== false)
+    .join(' + ');
   const reason = t(locale, `reason.${s.reason}` as UiKey);
   const zone = t(locale, `zone.${s.zone}` as UiKey);
   return h(
@@ -144,7 +160,7 @@ function printSummary(r: SeveranceResult, s: FormState, locale: Locale, url: str
     h(
       'p',
       {},
-      `${r.service.startDate} → ${r.service.endDate} · ${formatCentavos(q(s.salary).roundToCentavos())} ${period.toLowerCase()} · ${reason} · ${zone}`,
+      `${r.service.startDate} → ${r.service.endDate} · ${pay} · ${reason} · ${zone}`,
     ),
     h('p', { class: 'print-url' }, url),
   );
@@ -162,6 +178,7 @@ export function renderResult(r: SeveranceResult, s: FormState, locale: Locale, u
       { class: 'total-card' },
       h('p', { class: 'eyebrow' }, t(locale, 'result.total')),
       h('p', { class: 'total', id: 'total' }, r.totals.total.formatted),
+      warningCount(r, locale),
       h(
         'dl',
         { class: 'split' },
@@ -216,7 +233,7 @@ export function renderResult(r: SeveranceResult, s: FormState, locale: Locale, u
       h(
         'section',
         { class: 'notices', 'aria-labelledby': 'notices-title' },
-        h('h3', { id: 'notices-title' }, t(locale, 'notices.title')),
+        h('h3', { id: 'notices-title', tabindex: '-1' }, t(locale, 'notices.title')),
         h('ul', {}, ...r.notices.map((n) => h('li', { class: n.level }, n.message))),
       ),
     taxSection(r, locale),

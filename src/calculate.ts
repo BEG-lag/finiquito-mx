@@ -1,7 +1,9 @@
 import {
   addMonthsClamped,
+  addYearsClamped,
   daysInYear,
   formatISODate,
+  fromDayNumber,
   inclusiveDays,
   parseISODate,
   serviceTime,
@@ -12,7 +14,18 @@ import { minimumWageOn, umaOn, type OfficialSource } from './data/indicators.ts'
 import { ITEM_LABELS, NOTICES, TAX_LABELS, WORDS } from './messages.ts';
 import { formatPesos, money, moneyToRational, type Money } from './money.ts';
 import { Rational, q, type Decimalish } from './rational.ts';
-import { LEGAL_MINIMUMS as LM, PAY_PERIOD_DAYS, vacationDaysForServiceYear } from './rules.ts';
+import {
+  BACK_PAY_CAP_DATE,
+  EARLIEST_END_DATE,
+  LABOR_COURTS_DEADLINE,
+  LABOR_REFORM_DATE,
+  LEGAL_MINIMUMS as LM,
+  LFT_1970_START,
+  PAY_PERIOD_DAYS,
+  UMA_START_DATE,
+  VACATION_REFORM_DATE,
+  vacationDaysForServiceYear,
+} from './rules.ts';
 import type {
   CalculateOptions,
   LineItem,
@@ -21,6 +34,7 @@ import type {
   Notice,
   NoticeCode,
   PayPeriod,
+  SeveranceErrorCode,
   SeveranceInput,
   SeveranceResult,
   TaxEstimate,
@@ -29,14 +43,19 @@ import type {
   Zone,
 } from './types.ts';
 
-/** Thrown for invalid or incomplete input. `field` names the offending input path. */
+/**
+ * Thrown for invalid or incomplete input. `field` names the offending input
+ * path; `code` tells apart the errors that share a field.
+ */
 export class SeveranceInputError extends Error {
   readonly field: string;
+  readonly code: SeveranceErrorCode | null;
 
-  constructor(field: string, message: string) {
+  constructor(field: string, message: string, code: SeveranceErrorCode | null = null) {
     super(`${field}: ${message}`);
     this.name = 'SeveranceInputError';
     this.field = field;
+    this.code = code;
   }
 }
 
@@ -111,6 +130,13 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
   if (toDayNumber(end) < toDayNumber(start)) {
     throw new SeveranceInputError('endDate', 'the end date is before the start date');
   }
+  if (formatISODate(end) < EARLIEST_END_DATE) {
+    throw new SeveranceInputError(
+      'endDate',
+      `terminations before ${EARLIEST_END_DATE} are not covered: the rules were not checked against an older text of the LFT`,
+      'end-date-not-covered',
+    );
+  }
   const reason = input.reason;
   if (!REASONS.includes(reason)) {
     throw new SeveranceInputError('reason', `expected one of ${REASONS.join(', ')}`);
@@ -125,7 +151,14 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
     throw new SeveranceInputError('salary.period', `expected one of ${PERIODS.join(', ')}`);
   }
   const salaryAmount = parseAmount(salary.amount, 'salary.amount', Rational.ZERO);
-  if (salaryAmount.isZero()) throw new SeveranceInputError('salary.amount', 'must be greater than zero');
+  const commissions = parseAmount(
+    salary.commissionsMonthlyAverage,
+    'salary.commissionsMonthlyAverage',
+    Rational.ZERO,
+  );
+  if (salaryAmount.isZero() && commissions.isZero()) {
+    throw new SeveranceInputError('salary.amount', 'must be greater than zero');
+  }
 
   const benefits = input.benefits ?? {};
   const pending = input.pending ?? {};
@@ -141,11 +174,33 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
   // Vacation entitlement of the service year in progress. When the end date
   // closes a full year, that year's days were just earned and not yet taken.
   const vacationYear = inProgress ? svc.completedYears + 1 : svc.completedYears;
-  const vacationDays = vacationDaysForServiceYear(vacationYear);
+  const vacationDays = vacationDaysForServiceYear(vacationYear, endISO);
   const vacationFraction = inProgress ? fraction : Rational.ONE;
+  // Completed service years whose vacations are not part of the item above.
+  const priorYears = inProgress ? svc.completedYears : svc.completedYears - 1;
+  // The service year being paid: the one in progress or, on an anniversary, the one that just closed.
+  const paidYearStart = toDayNumber(addYearsClamped(start, vacationYear - 1));
+  const paidYearLength = toDayNumber(addYearsClamped(start, vacationYear)) - paidYearStart;
+  const paidYearDays = toDayNumber(end) - paidYearStart + 1;
+  const daysBeforeReform = toDayNumber({ year: 2023, month: 1, day: 1 }) - paidYearStart;
+  if (endISO < VACATION_REFORM_DATE) {
+    notify('vacation-table-before-2023', 'warning', { year: vacationYear, days: vacationDays });
+  } else if (daysBeforeReform > 0) {
+    // Other reading: each stretch of the service year with the table in force at the time.
+    const oldDays = q(vacationDaysForServiceYear(vacationYear, '2022-12-31')).mul(
+      Rational.of(daysBeforeReform, paidYearLength),
+    );
+    const newDays = q(vacationDays).mul(
+      Rational.of(paidYearDays - daysBeforeReform, paidYearLength),
+    );
+    notify('vacation-year-across-reform', 'warning', {
+      used: num(q(vacationDays).mul(vacationFraction)),
+      other: num(oldDays.add(newDays)),
+    });
+  }
 
   // ---------------------------------------------------------------- salary
-  const daily = salaryAmount.div(q(PAY_PERIOD_DAYS[period])).round(2);
+  const daily = salaryAmount.div(q(PAY_PERIOD_DAYS[period])).add(commissions.div(q(30))).round(2);
   const dailyStr = formatPesos(daily);
 
   let aguinaldoDays = parseAmount(benefits.aguinaldoDays, 'benefits.aguinaldoDays', q(LM.aguinaldoDays));
@@ -168,13 +223,46 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
   // daily share of aguinaldo, prima vacacional and other benefits.
   let integrated: Rational;
   let integrationFactor: Rational | null = null;
+  const otherMonthly = parseAmount(benefits.otherMonthly, 'benefits.otherMonthly', Rational.ZERO);
+  const estimatedFactor = Rational.ONE.add(aguinaldoDays.div(q(365))).add(
+    q(vacationDays).mul(premiumRate).div(q(365)),
+  );
   const sdiOverride = benefits.integratedDailySalary;
   if (sdiOverride !== undefined && sdiOverride !== '') {
     integrated = parseAmount(sdiOverride, 'benefits.integratedDailySalary', Rational.ZERO).round(2);
     if (integrated.isZero()) throw new SeveranceInputError('benefits.integratedDailySalary', 'must be greater than zero');
+    if (integrated.lt(daily)) {
+      throw new SeveranceInputError(
+        'benefits.integratedDailySalary',
+        `the integrated daily salary (${formatPesos(integrated)}) cannot be lower than the daily salary (${dailyStr}): LFT arts. 84 and 89`,
+        'integrated-below-daily',
+      );
+    }
+    // The least any worker integrates: 15 days of aguinaldo and 25% of the first year's vacations.
+    const legalFloor = daily
+      .mul(Rational.ONE.add(q(LM.aguinaldoDays).add(q(vacationDaysForServiceYear(1, endISO)).div(q(4))).div(q(365))))
+      .round(2);
+    const estimate = daily.mul(estimatedFactor).round(2);
+    const estimateWithOther = daily.mul(estimatedFactor).add(otherMonthly.div(q(30))).round(2);
+    if (integrated.lt(legalFloor)) {
+      notify('integrated-below-legal', 'warning', { sdi: formatPesos(integrated), floor: formatPesos(legalFloor) });
+    } else if (integrated.lt(estimateWithOther)) {
+      const other = calculateSeverance({ ...input, benefits: { ...benefits, integratedDailySalary: '' } });
+      notify('integrated-below-benefits', 'warning', {
+        sdi: formatPesos(integrated),
+        estimate: formatPesos(estimateWithOther),
+        total: other.totals.total.formatted,
+      });
+    } else if (integrated.gt(estimate.mul(q(2)))) {
+      notify('integrated-disproportionate', 'warning', {
+        sdi: formatPesos(integrated),
+        daily: dailyStr,
+        estimate: formatPesos(estimate),
+      });
+    }
+    if (!otherMonthly.isZero()) notify('other-benefits-ignored', 'warning', { other: formatPesos(otherMonthly) });
   } else {
-    const otherMonthly = parseAmount(benefits.otherMonthly, 'benefits.otherMonthly', Rational.ZERO);
-    integrationFactor = Rational.ONE.add(aguinaldoDays.div(q(365))).add(q(vacationDays).mul(premiumRate).div(q(365)));
+    integrationFactor = estimatedFactor;
     integrated = daily.mul(integrationFactor).add(otherMonthly.div(q(30))).round(2);
     notify('integrated-salary-estimated', 'info', {
       factor: integrationFactor.toFixed(6),
@@ -182,6 +270,23 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
     });
   }
   const sdiStr = formatPesos(integrated);
+  if (salaryAmount.isZero()) {
+    notify('commissions-only', 'warning', { average: formatPesos(commissions), daily: dailyStr });
+  } else if (!commissions.isZero()) {
+    // Same case with the commissions as another benefit: the reading that leaves them out of the daily salary.
+    const other = calculateSeverance({
+      ...input,
+      salary: { amount: salary.amount, period },
+      benefits: { ...benefits, otherMonthly: otherMonthly.add(commissions) },
+    });
+    notify('commissions-as-salary', 'warning', {
+      average: formatPesos(commissions),
+      daily: dailyStr,
+      other: other.totals.total.formatted,
+    });
+  } else if (!otherMonthly.isZero()) {
+    notify('commissions-check', 'warning', { other: formatPesos(otherMonthly) });
+  }
 
   // ---------------------------------------------------------------- indicators
   const mwOverride = input.indicators?.minimumWageDaily;
@@ -195,8 +300,17 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
   } else if (mwEntry) {
     minimumWage = { value: q(mwEntry[zone]), source: mwEntry.source, overridden: false };
   }
+  if (!minimumWage) notify('minimum-wage-unavailable', 'warning', { date: endISO });
   if (minimumWage && daily.lt(minimumWage.value)) {
-    notify('salary-below-minimum', 'warning', { daily: dailyStr, mw: formatPesos(minimumWage.value) });
+    // Same case with the minimum wage. Not with a given SDI: it would mix both salaries.
+    const withMinimum =
+      integrationFactor &&
+      calculateSeverance({ ...input, salary: { amount: minimumWage.value, period: 'daily' } }).totals.total.formatted;
+    notify('salary-below-minimum', 'warning', {
+      daily: dailyStr,
+      mw: formatPesos(minimumWage.value),
+      total: withMinimum ?? '',
+    });
   }
 
   // ---------------------------------------------------------------- line items
@@ -229,6 +343,13 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
 
   // Unpaid earned wages.
   const wageDays = parseAmount(pending.wageDays, 'pending.wageDays', Rational.ZERO);
+  if (wageDays.gt(q(svc.totalDays))) {
+    throw new SeveranceInputError(
+      'pending.wageDays',
+      `more unpaid days (${num(wageDays)}) than days of service (${svc.totalDays})`,
+      'wage-days-impossible',
+    );
+  }
   if (!wageDays.isZero()) {
     add({
       id: 'pending-wages',
@@ -247,13 +368,30 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
   const workedThisYear = inclusiveDays(aguinaldoFrom, end);
   const yearLength = daysInYear(end.year);
   const aguinaldoDaysDue = aguinaldoDays.mul(Rational.of(workedThisYear, yearLength));
+  const aguinaldoDue = daily.mul(aguinaldoDaysDue).round(2);
+  const aguinaldoPaid = parseAmount(pending.aguinaldoPaid, 'pending.aguinaldoPaid', Rational.ZERO).round(2);
+  if (aguinaldoPaid.gt(aguinaldoDue)) {
+    notify('aguinaldo-paid-exceeds-due', 'warning', {
+      paid: formatPesos(aguinaldoPaid),
+      due: formatPesos(aguinaldoDue),
+    });
+  } else if (aguinaldoPaid.isZero() && end.month === 12) {
+    notify('aguinaldo-check-paid', 'warning', {
+      due: formatPesos(aguinaldoDue),
+      year: end.year,
+      worked: workedThisYear,
+      length: yearLength,
+    });
+  }
   const aguinaldoItem = add({
     id: 'aguinaldo',
     group: 'earned',
-    value: daily.mul(aguinaldoDaysDue),
+    value: Rational.max(aguinaldoDue.sub(aguinaldoPaid), Rational.ZERO),
     days: aguinaldoDaysDue,
     dailyBase: daily,
-    formula: `${num(aguinaldoDays)} ${W.days} × ${workedThisYear}/${yearLength} (${W.workedIn} ${end.year}) × ${dailyStr}`,
+    formula:
+      `${num(aguinaldoDays)} ${W.days} × ${workedThisYear}/${yearLength} (${W.workedIn} ${end.year}) × ${dailyStr}` +
+      (aguinaldoPaid.isZero() ? '' : ` - ${formatPesos(aguinaldoPaid)} ${W.alreadyPaid}`),
     legalBasis: ['LFT art. 87'],
   });
 
@@ -264,6 +402,14 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
   if (vacationNet.isNegative()) {
     notify('vacation-taken-exceeds-accrued', 'warning', { taken: num(taken), accrued: num(accrued) });
     vacationNet = Rational.ZERO;
+  }
+  if (!taken.isZero() && priorYears >= 1) {
+    notify('vacation-advance-check', 'warning', {
+      taken: num(taken),
+      year: vacationYear,
+      open: inProgress ? '1' : '',
+      amount: formatPesos(daily.mul(accrued.sub(vacationNet)).mul(Rational.ONE.add(premiumRate))),
+    });
   }
   const accruedExpr = inProgress
     ? `${vacationDays} ${W.days} (${W.serviceYear} ${vacationYear}) × ${svc.daysIntoCurrentYear}/${svc.currentYearLength}`
@@ -284,6 +430,21 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
     'pending.vacationDaysFromPriorYears',
     Rational.ZERO,
   );
+  if (!priorVacation.isZero() && priorYears < 1) {
+    throw new SeveranceInputError(
+      'pending.vacationDaysFromPriorYears',
+      'there is no completed service year other than the one this calculation already pays',
+      'prior-vacation-impossible',
+    );
+  }
+  // Legal entitlement of a completed service year, with the table in force the day it was completed.
+  const completedYearDays = (n: number): number =>
+    vacationDaysForServiceYear(n, formatISODate(fromDayNumber(toDayNumber(addYearsClamped(start, n)) - 1)));
+  let priorEntitlement = 0;
+  for (let n = 1; n <= priorYears; n++) priorEntitlement += completedYearDays(n);
+  if (priorVacation.gt(q(priorEntitlement))) {
+    notify('prior-vacation-unusual', 'warning', { given: num(priorVacation), legal: priorEntitlement });
+  }
   let priorVacationItem: LineItem | null = null;
   if (!priorVacation.isZero()) {
     priorVacationItem = add({
@@ -295,8 +456,13 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
       formula: `${num(priorVacation)} ${W.days} × ${dailyStr}`,
       legalBasis: ['LFT art. 76', 'LFT art. 81'],
     });
-  } else if (svc.completedYears >= 1) {
-    notify('confirm-pending-vacations', 'info');
+  } else if (priorYears >= 1) {
+    const days = completedYearDays(priorYears);
+    notify('confirm-pending-vacations', 'warning', {
+      year: priorYears,
+      days,
+      amount: formatPesos(daily.mul(q(days)).mul(Rational.ONE.add(premiumRate))),
+    });
   }
 
   // Prima vacacional on the vacation pay (LFT art. 80).
@@ -347,7 +513,30 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
       notify('seniority-floor-applied', 'info', { floor: formatPesos(mw) });
     }
     notify('seniority-premium-base', 'info', { base: baseKind });
-    const days = q(LM.seniorityPremiumDaysPerYear).mul(yearsExact);
+    // Hired before the LFT of 1970 and separated by the employer or for just cause: years count from 1970-05-01.
+    const from1970 = !voluntary && toDayNumber(start) < toDayNumber(LFT_1970_START);
+    const svcPremium = from1970 ? serviceTime(LFT_1970_START, end) : svc;
+    const premiumYears = Rational.of(svcPremium.completedYears).add(
+      Rational.of(svcPremium.daysIntoCurrentYear, svcPremium.currentYearLength),
+    );
+    const premiumYearsExpr = yearsExpr(
+      svcPremium.completedYears,
+      svcPremium.daysIntoCurrentYear,
+      svcPremium.currentYearLength,
+    );
+    if (from1970) notify('seniority-from-1970', 'warning', { years: premiumYears.toFixed(4) });
+    const days = q(LM.seniorityPremiumDaysPerYear).mul(premiumYears);
+    // Hired on February 29: anniversaries fall on February 28 here. Counting them on March 1,
+    // the fifteenth year closes one day later.
+    const hiredOnLeapDay = start.month === 2 && start.day === 29;
+    if (
+      voluntary &&
+      hiredOnLeapDay &&
+      svc.completedYears === LM.seniorityPremiumVoluntaryYears &&
+      !inProgress
+    ) {
+      notify('leap-day-anniversary', 'warning', { amount: formatPesos(base.mul(days)) });
+    }
     const criteria = ['2a./J. 48/2011 (reg. 162319)', 'Jurisprudencia 4a. Sala (reg. 243041)'];
     if (!voluntary) criteria.push('Jurisprudencia 4a. Sala (reg. 243029)');
     if (baseKind === 'integrated') criteria.push('Tesis aislada (reg. 243324)');
@@ -357,17 +546,33 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
       value: base.mul(days),
       days,
       dailyBase: base,
-      formula: `${LM.seniorityPremiumDaysPerYear} ${W.days} × ${yExpr} ${W.years} × ${formatPesos(base)}${baseNote}`,
-      legalBasis: ['LFT art. 162', 'LFT art. 485', 'LFT art. 486'],
+      formula: `${LM.seniorityPremiumDaysPerYear} ${W.days} × ${premiumYearsExpr} ${W.years} × ${formatPesos(base)}${baseNote}`,
+      legalBasis: [
+        'LFT art. 162',
+        'LFT art. 485',
+        'LFT art. 486',
+        ...(from1970 ? ['LFT art. 5o. transitorio (1970), fr. V'] : []),
+      ],
       criteria,
     });
   }
-  if (reason === 'justified-dismissal') notify('justified-dismissal-notice', 'warning');
+  // Which authorities and rules the law named on the end date.
+  const authority =
+    endISO < BACK_PAY_CAP_DATE
+      ? 'junta-2006'
+      : endISO < LABOR_REFORM_DATE
+        ? 'junta'
+        : endISO < LABOR_COURTS_DEADLINE
+          ? 'transition'
+          : 'tribunal';
+  if (reason === 'justified-dismissal') notify('justified-dismissal-notice', 'warning', { authority });
+
+  if (reason === 'worker-rescission') notify('worker-rescission-requirements', 'warning');
 
   // Indemnización constitucional: three months of salary.
   const employerLiable = EMPLOYER_LIABLE.includes(reason);
   if (employerLiable) {
-    if (reason === 'unjustified-dismissal') notify('reinstatement-alternative', 'info');
+    if (reason === 'unjustified-dismissal') notify('reinstatement-alternative', 'info', { authority });
     const days = q(LM.indemnityThreeMonthsDays);
     add({
       id: 'indemnity-three-months',
@@ -383,6 +588,8 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
       criteria: ['PR.L.CS. J/26 L (11a.) (reg. 2026784)'],
     });
     notify('three-months-as-90-days', 'info');
+    // LFT art. 48 has said "a la fecha en que se realice el pago" since DOF 2012-11-30.
+    if (endISO >= BACK_PAY_CAP_DATE) notify('salary-at-payment-date', 'warning', { sdi: sdiStr });
   }
 
   // Twenty days per year of service (LFT art. 50 fr. II).
@@ -410,6 +617,10 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
     if (inProgress) notify('twenty-days-proportional', 'info');
   } else if (reason === 'unjustified-dismissal') {
     notify('twenty-days-not-included', 'info');
+  } else if (reason === 'worker-rescission') {
+    notify('twenty-days-omitted-rescission', 'warning', {
+      amount: formatPesos(integrated.mul(q(LM.indemnityDaysPerYear)).mul(yearsExact)),
+    });
   }
 
   // Litigation scenario: salarios vencidos and interest (LFT art. 48).
@@ -417,6 +628,8 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
   if (!litigationMonths.isZero()) {
     if (!employerLiable) {
       notify('litigation-not-applicable', 'warning');
+    } else if (endISO < BACK_PAY_CAP_DATE) {
+      notify('litigation-before-2012', 'warning');
     } else {
       const maxMonths = q(LM.backPayMaxMonths);
       const backMonths = Rational.min(litigationMonths, maxMonths);
@@ -473,7 +686,9 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
       uma = q(umaEntry.daily);
       umaSource = umaEntry.source;
     }
-    if (!uma) {
+    if (endISO < UMA_START_DATE) {
+      notify('tax-before-uma', 'warning');
+    } else if (!uma) {
       notify('tax-uma-unavailable', 'warning');
     } else {
       umaInfo = { daily: money(uma), source: umaSource, overridden: umaSource === null };
@@ -487,6 +702,7 @@ export function calculateSeverance(input: SeveranceInput, options: CalculateOpti
         umaSource,
         yearsForExemption,
         aguinaldo: moneyToRational(aguinaldoItem.amount),
+        aguinaldoPaid,
         premium: moneyToRational(premiumItem.amount),
         separation,
         ordinary: earned.sub(moneyToRational(aguinaldoItem.amount)).sub(moneyToRational(premiumItem.amount)),
@@ -544,6 +760,8 @@ function buildTax(a: {
   umaSource: OfficialSource | null;
   yearsForExemption: number;
   aguinaldo: Rational;
+  /** Already paid this calendar year: it uses the 30-UMA exemption first. */
+  aguinaldoPaid: Rational;
   premium: Rational;
   separation: Rational;
   ordinary: Rational;
@@ -564,7 +782,8 @@ function buildTax(a: {
       legalBasis,
     });
   };
-  row('aguinaldo', a.aguinaldo, a.uma.mul(q(LM.taxExemptAguinaldoUma)), ['LISR art. 93 fr. XIV']);
+  const aguinaldoCap = a.uma.mul(q(LM.taxExemptAguinaldoUma)).sub(a.aguinaldoPaid);
+  row('aguinaldo', a.aguinaldo, Rational.max(aguinaldoCap, Rational.ZERO), ['LISR art. 93 fr. XIV']);
   row('vacation-premium', a.premium, a.uma.mul(q(LM.taxExemptVacationPremiumUma)), ['LISR art. 93 fr. XIV']);
   if (!a.separation.isZero()) {
     row(

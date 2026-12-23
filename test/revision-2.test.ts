@@ -233,7 +233,7 @@ describe('7. service worker: network first for the page', () => {
   const response = (body: string, ok = true) => ({ ok, body, clone: () => ({ ok, body }) });
   type Fake = ReturnType<typeof response> | { ok: boolean; body: string };
 
-  function load(online: () => boolean, caches0: Record<string, string[]> = {}, ok = true) {
+  function load(online: () => boolean, caches0: Record<string, string[]> = {}, ok = true, openPage = `${ORIGIN}?s=25000`) {
     const store = new Map(
       Object.entries(caches0).map(([name, urls]) => [name, new Map<string, Fake>(urls.map((u) => [abs(u), response('vieja')]))]),
     );
@@ -271,7 +271,7 @@ describe('7. service worker: network first for the page', () => {
           claim: () => Promise.resolve(),
           matchAll: () =>
             Promise.resolve([
-              { url: `${ORIGIN}?s=25000`, navigate: (u: string) => (navigated.push(u), Promise.resolve(null)) },
+              { url: openPage, navigate: (u: string) => (navigated.push(u), Promise.resolve(null)) },
             ]),
         },
         skipWaiting: () => Promise.resolve(),
@@ -329,10 +329,26 @@ describe('7. service worker: network first for the page', () => {
     await sw.wait('activate');
     expect(sw.navigated).toEqual([`${ORIGIN}?s=25000`]);
     expect([...sw.store.keys()]).toEqual(['plazos-mx-1', 'finiquito-mx-r2-dev']);
+    // Same address with "#" would only scroll: a new link keeps its data and changes the query.
+    for (const [open, target] of [
+      [`${ORIGIN}#i=2018-01-01&s=30000`, `${ORIGIN}?recarga#i=2018-01-01&s=30000`],
+      [`${ORIGIN}?s=25000#result`, `${ORIGIN}?s=25000`],
+    ] as const) {
+      const page = load(() => true, { 'finiquito-mx-0123456789': ['./index.html'] }, true, open);
+      await page.wait('activate');
+      expect(page.navigated).toEqual([target]);
+    }
     const later = load(() => true, { 'finiquito-mx-r2-0123456789': ['./index.html'] });
     await later.wait('install');
     await later.wait('activate');
     expect(later.navigated).toEqual([]);
     expect([...later.store.keys()]).toEqual(['finiquito-mx-r2-dev']);
+  });
+});
+
+describe('found in the browser', () => {
+  it('what the page hides stays hidden, whatever display its class sets', () => {
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/^\[hidden\] \{\s*display: none !important;/m);
   });
 });

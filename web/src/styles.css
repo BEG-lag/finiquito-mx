@@ -23,6 +23,11 @@
   box-sizing: border-box;
 }
 
+/* A class with its own display would otherwise show what the page hides. */
+[hidden] {
+  display: none !important;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }

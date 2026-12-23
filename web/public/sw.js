@@ -37,11 +37,21 @@ self.addEventListener('activate', (event) => {
         // one, once. The calculation is in the address, so nothing is lost. Not
         // awaited: the navigation itself waits for this activation to finish.
         for (const client of await self.clients.matchAll({ type: 'window' })) {
-          client.navigate(client.url).catch(() => undefined);
+          client.navigate(reloadUrl(client.url)).catch(() => undefined);
         }
       }),
   );
 });
+
+// Going to the same address with a "#" only scrolls. A link with data after "#",
+// which the old page could not read, keeps it and changes the query instead; the
+// page then removes that mark. Any other anchor is dropped.
+function reloadUrl(address) {
+  const url = new URL(address);
+  if (url.hash.includes('=')) url.search = '?recarga';
+  else url.hash = '';
+  return url.href;
+}
 
 // The shell is requested without the query string: links created before
 // 2026-12-23 carry the data there. "no-cache" revalidates with the server

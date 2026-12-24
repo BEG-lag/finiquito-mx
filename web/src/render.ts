@@ -166,6 +166,19 @@ function printSummary(r: SeveranceResult, s: FormState, locale: Locale, url: str
   );
 }
 
+/** What the marks mean and where to report an error. */
+const ISSUES_URL = 'https://github.com/BEG-lag/finiquito-mx/issues/new';
+
+function reviewLine(locale: Locale): HTMLElement {
+  return h(
+    'p',
+    { class: 'review-line' },
+    t(locale, 'review.body'),
+    h('a', { href: ISSUES_URL, target: '_blank', rel: 'noopener noreferrer' }, t(locale, 'review.link')),
+    t(locale, 'review.tail'),
+  );
+}
+
 export function renderResult(r: SeveranceResult, s: FormState, locale: Locale, url: string): DocumentFragment {
   const frag = document.createDocumentFragment();
   const hasLitigation = r.totals.litigation.centavos > 0;
@@ -247,8 +260,7 @@ export function renderResult(r: SeveranceResult, s: FormState, locale: Locale, u
       'aside',
       { class: 'disclaimer' },
       h('strong', {}, `${t(locale, 'disclaimer.title')}. `),
-      t(locale, 'disclaimer.body'),
-    ),
+      t(locale, 'disclaimer.body'), reviewLine(locale)),
   ];
   for (const part of parts) if (part) frag.append(part);
   return frag;

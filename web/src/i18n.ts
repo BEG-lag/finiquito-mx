@@ -108,6 +108,9 @@ const es = {
   'disclaimer.title': 'Aviso',
   'disclaimer.body':
     'Estimación sólo de referencia. No es asesoría legal ni fiscal. Valida con la PROFEDET, con un abogado o con la autoridad competente.',
+  'review.body': 'Lo marcado "por validar" es la lectura de esta herramienta y todavía no lo revisa un abogado. Si ves un error, ',
+  'review.link': 'repórtalo en GitHub',
+  'review.tail': ' (es público y pide cuenta), sin poner tus datos personales.',
   'print.generated': 'Generado con finiquito-mx',
   'print.inputs': 'Datos del cálculo',
   'print.commissions': 'comisiones mensuales',
@@ -260,6 +263,9 @@ const en: Record<UiKey, string> = {
   'disclaimer.title': 'Disclaimer',
   'disclaimer.body':
     'Estimate for reference only. Not legal or tax advice. Validate with PROFEDET, an attorney or the competent authority.',
+  'review.body': 'Anything marked "pending validation" is this tool’s own reading and no lawyer has reviewed it yet. If you see an error, ',
+  'review.link': 'report it on GitHub',
+  'review.tail': ' (public, and you need an account) without including your personal data.',
   'print.generated': 'Generated with finiquito-mx',
   'print.inputs': 'Inputs',
   'print.commissions': 'monthly commissions',

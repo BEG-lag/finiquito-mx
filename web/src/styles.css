@@ -882,6 +882,10 @@ details.more[open] > summary {
   background: rgb(255 182 72 / 0.06);
 }
 
+.review-line {
+  margin: 0.5rem 0 0;
+}
+
 .disclaimer strong {
   color: var(--amber);
   font-family: var(--mono);
@@ -1094,6 +1098,10 @@ details.more[open] > summary {
   .criteria li,
   .estimate .amount,
   .split .litigation dd,
+  .review-line a {
+    color: #000;
+  }
+
   .disclaimer strong,
   .warning-count {
     color: #000 !important;

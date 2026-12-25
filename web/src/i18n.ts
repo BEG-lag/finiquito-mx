@@ -1,10 +1,16 @@
 import type { Locale } from '../../src/index.ts';
 
 const es = {
-  'meta.title': 'Calculadora de finiquito y liquidación (LFT) · finiquito-mx',
+  'meta.title': 'Calculadora de finiquito y liquidación (LFT) · Con Criterio',
   'meta.description':
     'Calcula tu finiquito y tu liquidación conforme a la Ley Federal del Trabajo, con el artículo que fundamenta cada concepto. Gratis, sin registro y sin enviar tus datos.',
   'nav.skip': 'Saltar al resultado',
+  'menu.label': 'Con Criterio',
+  'menu.tools': 'Herramientas',
+  'menu.guides': 'Guías',
+  'menu.about': 'Acerca',
+  'footer.portfolio': 'Su portafolio:',
+  'footer.notice': 'Aviso de privacidad',
   'nav.source': 'Código',
   'hero.kicker': 'Ley Federal del Trabajo · salario mínimo 2026 y 2027 · UMA 2026',
   'hero.title.a': 'Tu finiquito,',
@@ -135,7 +141,7 @@ const es = {
   'result.and': 'y',
   'footer.license': 'Código abierto bajo licencia MIT.',
   'footer.privacy': 'Sin cookies ni analítica. Tus datos quedan en la dirección de la página después de #, parte que el navegador no envía; quien reciba el enlace sí los ve.',
-  'footer.cc': '¿Eres abogado? Con Criterio trae esto y más para tu práctica:',
+  'footer.cc': 'Con Criterio no es una fuente oficial: cada dato dice de dónde sale. Es el nombre comercial de Benjamín Esponda García.',
   'error.generic': 'Revisa los datos capturados.',
   'error.startDate': 'Captura una fecha de ingreso válida.',
   'error.endDate': 'La fecha de terminación debe ser válida y posterior o igual a la de ingreso.',
@@ -156,10 +162,16 @@ const es = {
 export type UiKey = keyof typeof es;
 
 const en: Record<UiKey, string> = {
-  'meta.title': 'Mexican severance calculator (LFT) · finiquito-mx',
+  'meta.title': 'Mexican severance calculator (LFT) · Con Criterio',
   'meta.description':
     'Compute finiquito and liquidación under Mexico’s Ley Federal del Trabajo, with the legal article behind every line item. Free, no sign-up, nothing leaves your browser.',
   'nav.skip': 'Skip to result',
+  'menu.label': 'Con Criterio',
+  'menu.tools': 'Tools',
+  'menu.guides': 'Guides',
+  'menu.about': 'About',
+  'footer.portfolio': 'Portfolio:',
+  'footer.notice': 'Privacy notice (in Spanish)',
   'nav.source': 'Source',
   'hero.kicker': 'Ley Federal del Trabajo · 2026 and 2027 minimum wage · 2026 UMA',
   'hero.title.a': 'Your severance,',
@@ -290,7 +302,7 @@ const en: Record<UiKey, string> = {
   'result.and': 'and',
   'footer.license': 'Open source under the MIT license.',
   'footer.privacy': 'No cookies, no analytics. Your data stays in the page address after #, which the browser does not send; whoever receives the link can see it.',
-  'footer.cc': 'Are you a lawyer? Con Criterio brings this and more to your practice:',
+  'footer.cc': 'Con Criterio is not an official source: every figure says where it comes from. It is the trade name of Benjamín Esponda García.',
   'error.generic': 'Check the data you entered.',
   'error.startDate': 'Enter a valid start date.',
   'error.endDate': 'The end date must be valid and on or after the start date.',
